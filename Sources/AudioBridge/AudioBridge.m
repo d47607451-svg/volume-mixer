@@ -94,12 +94,12 @@ int32_t HMRequestSystemAudioPermission(void) {
         desc.exclusive = NO;
         desc.privateTap = YES;
         desc.muteBehavior = CATapUnmuted;
-        desc.name = @"Hlasitosť – povolenie zvuku";
+        desc.name = @"Volume Mixer - audio permission";
         if (@available(macOS 26.0, *)) {
             if (ids.count == 0) desc.bundleIDs = @[@"io.github.d47607451-svg.hlasitost"];
         }
         NSDictionary *description = @{
-            @kAudioAggregateDeviceNameKey: @"Hlasitosť – skúška povolenia",
+            @kAudioAggregateDeviceNameKey: @"Volume Mixer - permission check",
             @kAudioAggregateDeviceUIDKey: [[NSUUID UUID] UUIDString],
             @kAudioAggregateDeviceIsPrivateKey: @YES,
             @kAudioAggregateDeviceTapListKey: @[@{@kAudioSubTapUIDKey: desc.UUID.UUIDString,
@@ -163,7 +163,7 @@ HMRoute *HMRouteCreate(const AudioObjectID *processes, unsigned count, AudioObje
         NSMutableArray *ids = [NSMutableArray array];
         for (unsigned i = 0; i < count; i++) [ids addObject:@(processes[i])];
         CATapDescription *desc = [[CATapDescription alloc] initWithProcesses:ids andDeviceUID:deviceUID withStream:0];
-        desc.name = @"Hlasitost – prehrávanie";
+        desc.name = @"Volume Mixer - playback";
         desc.privateTap = YES;
         desc.muteBehavior = CATapMutedWhenTapped;
         status = AudioHardwareCreateProcessTap(desc, &r->tap);
@@ -174,7 +174,7 @@ HMRoute *HMRouteCreate(const AudioObjectID *processes, unsigned count, AudioObje
         if (!format.mChannelsPerFrame || format.mSampleRate <= 0) { status = -70002; goto fail; }
         r->step = 1.0f / (format.mSampleRate * 0.005f);
         NSDictionary *description = @{
-            @kAudioAggregateDeviceNameKey: @"Hlasitost (súkromný výstup)",
+            @kAudioAggregateDeviceNameKey: @"Volume Mixer (private output)",
             @kAudioAggregateDeviceUIDKey: [[NSUUID UUID] UUIDString],
             @kAudioAggregateDeviceIsPrivateKey: @YES,
             @kAudioAggregateDeviceMainSubDeviceKey: deviceUID,

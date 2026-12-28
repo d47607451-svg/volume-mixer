@@ -3,13 +3,15 @@
 <plist version="1.0"><dict>
   <key>CFBundleExecutable</key><string>Hlasitost</string>
   <key>CFBundleIdentifier</key><string>io.github.d47607451-svg.hlasitost</string>
-  <key>CFBundleName</key><string>Volume</string>
-  <key>CFBundleDisplayName</key><string>Volume</string>
+  <key>CFBundleName</key><string>Volume Mixer</string>
+  <key>CFBundleDisplayName</key><string>Volume Mixer</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>0.1.1</string>
+  <key>CFBundleVersion</key><string>2</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSAudioCaptureUsageDescription</key><string>Volume potrebuje prístup k prehrávanému zvuku, aby mohla upraviť hlasitosť jednotlivých aplikácií. Zvuk sa neukladá ani neodosiela. Mikrofón nepoužíva.</string>
+  <key>NSAudioCaptureUsageDescription</key><string>Volume Mixer needs access to system playback audio to adjust individual app volumes. Audio is not stored or transmitted. The microphone is not used.</string>
 </dict></plist>

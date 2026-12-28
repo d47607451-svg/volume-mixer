@@ -1,17 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-APP="dist/Volume.app"
+APP="dist/Volume Mixer.app"
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")
 ARCH="$(uname -m)"
-DMG="dist/Volume-${VERSION}-macOS-${ARCH}.dmg"
+DMG="Volume-Mixer-${VERSION}-macOS-${ARCH}.dmg"
+ZIP="Volume-Mixer-${VERSION}-macOS-${ARCH}.zip"
 codesign --verify --strict "$APP"
-STAGE="$(mktemp -d)"
-trap 'rm -rf "$STAGE"' EXIT
-/usr/bin/ditto "$APP" "$STAGE/Volume.app"
-ln -s /Applications "$STAGE/Applications"
-# Compressed read-only image, standard drag-and-drop install.
-/usr/bin/hdiutil create -quiet -ov -volname 'Volume' -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"
-/usr/bin/hdiutil verify "$DMG"
-(cd dist && shasum -a 256 "Volume-${VERSION}-macOS-${ARCH}.zip" "Volume-${VERSION}-macOS-${ARCH}.dmg" > SHA256SUMS.txt)
-printf 'Built installer: %s\n' "$DMG"
+DMGBUILD="${DMGBUILD:-dmgbuild}"
+command -v "$DMGBUILD" >/dev/null || { echo 'Install dmgbuild: python3 -m pip install dmgbuild' >&2; exit 1; }
+"$DMGBUILD" -s scripts/dmg-settings.py -D "project_root=$PWD" 'Volume Mixer' "dist/$DMG"
+/usr/bin/hdiutil verify "dist/$DMG"
+(cd dist && shasum -a 256 "$ZIP" "$DMG" > SHA256SUMS.txt)
+printf 'Built installer: dist/%s\n' "$DMG"

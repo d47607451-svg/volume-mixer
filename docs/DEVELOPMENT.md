@@ -1,23 +1,25 @@
-# Vývoj a údržba Volume
+# Development and maintenance
 
-## Štruktúra
-- `Sources/Hlasitost/HlasitostApp.swift`: AppKit menu bar a transparentný panel.
-- `MixerView.swift`: SwiftUI mixér, System submenu, nastavenia, percentá a posuvníky.
-- `AudioModel.swift`: zisťovanie procesov, routing, ukladanie hodnôt, login item.
-- `ProcessIdentity.swift`: klasifikácia systémových procesov a čitateľné názvy.
-- `Sources/AudioBridge`: Core Audio process taps a spracovanie PCM v pamäti.
-- `Tests/AudioBridgeTests`: automatické testy zvukového jadra.
-- `Info.plist`, `build.sh`, `package-dmg.sh`: app bundle, podpísanie a balenie distribúcie.
+## Project structure
+- `Sources/Hlasitost/HlasitostApp.swift`: AppKit menu bar and transparent panel.
+- `MixerView.swift`: SwiftUI mixer, System submenu, settings and sliders.
+- `AudioModel.swift`: process discovery, routing, preference persistence and login item.
+- `ProcessIdentity.swift`: system-process classification and readable names.
+- `Sources/AudioBridge`: Core Audio process taps and in-memory PCM processing.
+- `Tests/AudioBridgeTests`: automated tests for the audio core.
+- `Info.plist`, `build.sh`, `package-dmg.sh`: app bundle, signing and packaging.
+- `assets/`, `scripts/`: original icon, installer artwork, reproducible artwork and DMG layout.
 
-## Overenie pred vydaním
-1. `swift test`, `bash build.sh` a `bash package-dmg.sh`.
-2. Skontroluj SHA-256 z priečinka `dist`, validitu podpisu, obsah namontovaného DMG a symbolický odkaz Applications.
-3. V režime `--preview --show` skontroluj panel bez zásahu do reálneho zvuku. Manuálne otestuj zaoblené rohy, priehľadnosť, System submenu a zapamätanie nastavení.
-4. So súhlasom používateľa a mimo živého hovoru otestuj dva vlastné testovacie audio zdroje, nezávislé nastavenie hlasitostí, stíšenie, návrat na 100 % a ukončenie.
-5. Over pretrvanie systémového povolenia pri reštarte rovnakého buildu, autostart z Applications, prepnutie výstupu, uspatie a prebudenie; over FaceTime najlepšie na testovacom hovore. Zaznamenaj konkrétne výsledky a neoznačuj neoverené prípady za úspešné.
+## Release checklist
+1. Run `swift test`, `bash build.sh` and `bash package-dmg.sh` in the documented environment.
+2. Verify SHA-256, the app signature and mounted DMG contents, including the Applications shortcut.
+3. Use `--preview --show` to inspect the panel without altering system audio. Check rounded corners, transparency, the System submenu and persistence.
+4. With user consent and outside a live call, test two independent non-sensitive audio sources, per-app attenuation, mute, restoring 100% and quitting.
+5. Test system audio permission persistence on the same build, login from Applications, switching output devices, sleep/wake and a controlled FaceTime call. Record actual results; do not mark untested cases as passing.
+6. Build a new version/tag for new changes. Do not replace historical releases.
 
-## Bezpečnosť a distribúcia
-Audio sa spracúva lokálne v pamäti bez odosielania, mikrofonického vstupu a ukladania záznamov. Prvý pokus o získanie systémového povolenia neznamená, že ho používateľ udelil. Pravidlá macOS sa neobchádzajú. Ad-hoc podpis a DMG nie sú ekvivalentom Developer ID podpisu alebo Apple notarizácie; pre bežné vydanie doplň stabilnú podpisovú identitu, notarizáciu a overenie na druhom Macu. Pri aktualizácii zachovaj bundle ID.
+## Security and distribution
+Audio is processed locally in memory, without transmission, microphone access or saved recordings. Requesting system audio permission is not proof of authorization. Respect macOS protections. A stable Developer ID signing identity, notarization and verification on a second Mac are needed for general distribution. Preserve the existing bundle identifier when updating.
 
-## Stav
-Predchádzajúce overenie: šesť PCM testov, deväť samostatných klasifikačných kontrol, spustenie panelu a vizuálny test System submenu. Reálne zníženie hlasitosti FaceTime/Robloxu, trvalé udelenie systémového povolenia a inštalácia na druhom Macu ešte nie sú potvrdené.
+## Current validation
+Six PCM tests pass, and nine classification checks were run independently in the previous preview. The original panel and System submenu were visually verified. The English 0.1.1 preview builds; all six PCM tests pass. The styled DMG was mounted and its Applications symlink, icon positions, app signature and checksums were verified. Real FaceTime/Roblox attenuation, permission persistence and installation on another Mac remain unconfirmed.

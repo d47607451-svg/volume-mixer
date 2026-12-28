@@ -46,7 +46,7 @@ struct AudioApp: Identifiable {
     @Published var volumes: [String: Double]
     @Published var muted: Set<String>
     @Published var errors: [String: String] = [:]
-    @Published var outputName = "Reproduktory"
+    @Published var outputName = "Speakers"
     @Published var launchAtLogin = false
     @Published var loginMessage: String?
     @Published var requestingAudioPermission = false
@@ -130,7 +130,7 @@ struct AudioApp: Identifiable {
         if newOutput != output {
             stopAll(); output = newOutput; errors.removeAll()
         }
-        outputName = HAL.string(output, kAudioObjectPropertyName) ?? "Žiadny zvukový výstup"
+        outputName = HAL.string(output, kAudioObjectPropertyName) ?? "No audio output"
         var grouped: [String: AudioApp] = [:]
         // A shared calling service is labelled FaceTime only while the
         // actual FaceTime app is running. Keep stable keys for other daemons.
@@ -196,7 +196,7 @@ struct AudioApp: Identifiable {
             if let route = routes[app.id], let started = routeStarted[app.id], Date().timeIntervalSince(started) > 5,
                HMRouteCallbacks(route) == 0 || HMRouteFailures(route) > 20 {
                 removeRoute(app.id)
-                errors[app.id] = "Zvukové spracovanie sa nerozbehlo. Pôvodný zvuk bol obnovený. Skontroluj povolenie systémového zvuku."
+                errors[app.id] = "Audio processing could not start. Original playback was restored. Check the system audio permission."
             }
         }
         for app in apps { if errors[app.id] == nil { apply(app) } }
@@ -217,9 +217,9 @@ struct AudioApp: Identifiable {
             routes[app.id] = route; routedProcesses[app.id] = processes; routeStarted[app.id] = Date()
         } else {
             switch status {
-            case -70001: errors[app.id] = "Tento výstup zatiaľ nepodporujeme. Vyber vstavané reproduktory."
-            case -70002: errors[app.id] = "Nepodporovaný zvukový formát. Pôvodný zvuk ostal zachovaný."
-            default: errors[app.id] = "Hlasitosť sa nepodarilo zmeniť (\(status)). Skontroluj povolenie nahrávania systémového zvuku."
+            case -70001: errors[app.id] = "This output is not supported yet. Select the built-in speakers."
+            case -70002: errors[app.id] = "Unsupported audio format. Original playback was preserved."
+            default: errors[app.id] = "Could not change the volume (\(status)). Check the system audio recording permission."
             }
         }
     }
@@ -242,7 +242,7 @@ struct AudioApp: Identifiable {
                     // macOS owns and remembers the actual permission.
                     UserDefaults.standard.set(true, forKey: Self.permissionAttemptKey)
                 } else {
-                    self.permissionMessage = "Povolenie sa nepodarilo vyžiadať (\(status)). Skontroluj systémové nastavenia."
+                    self.permissionMessage = "Could not request permission (\(status)). Check System Settings."
                 }
                 NSLog("Hlasitost: system audio permission probe start status=%d", status)
                 self.retry()
@@ -260,7 +260,7 @@ struct AudioApp: Identifiable {
         do {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             refreshLogin()
-            loginMessage = SMAppService.mainApp.status == .requiresApproval ? "Povoľ spustenie v Systémových nastaveniach → Všeobecné → Prihlásenie." : nil
+            loginMessage = SMAppService.mainApp.status == .requiresApproval ? "Allow launch at login in System Settings > General > Login Items." : nil
         } catch { refreshLogin(); loginMessage = error.localizedDescription }
     }
 }

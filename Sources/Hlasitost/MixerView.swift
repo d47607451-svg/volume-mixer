@@ -96,13 +96,13 @@ struct MixerView: View {
             HStack(spacing: 8) {
                 if settings {
                     Button { changePage() } label: { Image(systemName: "chevron.left").font(.system(size: 14, weight: .medium)) }
-                        .buttonStyle(.plain).help("Späť na hlasitosť")
+                        .buttonStyle(.plain).help("Back to mixer")
                 } else { Image(systemName: "speaker.wave.2.fill").font(.system(size: 17)) }
-                Text(settings ? "Nastavenia" : "Volume").font(.system(size: 19, weight: .semibold))
+                Text(settings ? "Settings" : "Volume").font(.system(size: 19, weight: .semibold))
                 Spacer()
                 if !settings {
                     Button { model.refreshLogin(); changePage() } label: { Image(systemName: "gearshape").font(.system(size: 16)) }
-                        .buttonStyle(.plain).help("Nastavenia").accessibilityLabel("Nastavenia")
+                        .buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
                 }
             }.padding(.bottom, 11)
             Divider().overlay(.white.opacity(0.08))
@@ -121,11 +121,11 @@ struct MixerView: View {
                 Text("System").font(.system(size: 19, weight: .semibold))
                 Spacer()
                 Button { showSystem = false } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 16)) }
-                    .buttonStyle(.plain).accessibilityLabel("Zatvoriť System")
+                    .buttonStyle(.plain).accessibilityLabel("Close System")
             }.padding(.bottom, 11)
             Divider()
             if model.systemApps.isEmpty {
-                Text("Momentálne žiadny systémový zvuk.").font(.system(size: 12))
+                Text("No system audio right now.").font(.system(size: 12))
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 16)
             } else {
@@ -161,8 +161,8 @@ struct MixerView: View {
             if model.regularApps.isEmpty {
                 VStack(spacing: 12) {
                     Image(systemName: "waveform").font(.system(size: 32)).foregroundStyle(.secondary)
-                    Text("Zatiaľ je tu ticho").font(.headline)
-                    Text("Spusti zvuk v aplikácii.\nJej hlasitosť potom nastavíš tu.").font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text("Nothing playing yet").font(.headline)
+                    Text("Play audio in an app.\nAdjust its volume here.").font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity).padding(.vertical, 19)
             } else {
                 appList(model.regularApps)
@@ -182,16 +182,16 @@ struct MixerView: View {
                 }
                 .contentShape(Rectangle())
                 .padding(.vertical, 7)
-            }.buttonStyle(.plain).accessibilityLabel("System").accessibilityValue("\(model.systemApps.count) procesov")
+            }.buttonStyle(.plain).accessibilityLabel("System").accessibilityValue("\(model.systemApps.count) processes")
             if model.requestingAudioPermission {
-                Text("Potvrď povolenie systémového zvuku od macOS.")
+                Text("Allow system audio access in the macOS prompt.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .padding(.top, 6)
             }
             if let message = model.permissionMessage {
                 Text(message).font(.system(size: 11)).foregroundStyle(.orange)
                     .padding(.top, 6)
-                Button("Otvoriť povolenia") { model.openAudioPermissionSettings() }
+                Button("Open permissions") { model.openAudioPermissionSettings() }
                     .font(.system(size: 11)).buttonStyle(.plain)
             }
             HStack(spacing: 5) {
@@ -215,50 +215,50 @@ struct MixerView: View {
                         Text("\(Int((model.muted.contains(app.id) ? 0 : model.volume(app.id)) * 100)) %")
                             .font(.system(size: 12, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(.secondary)
                     }
-                    GlassSlider(value: Binding(get: { model.muted.contains(app.id) ? 0 : model.volume(app.id) }, set: { model.setVolume(app.id, $0) }), label: "Hlasitosť \(app.name)")
+                    GlassSlider(value: Binding(get: { model.muted.contains(app.id) ? 0 : model.volume(app.id) }, set: { model.setVolume(app.id, $0) }), label: "Volume for \(app.name)")
                 }
                 Button { model.toggleMute(app.id) } label: {
                     Image(systemName: model.muted.contains(app.id) ? "speaker.slash.fill" : "speaker.wave.2.fill")
                         .font(.system(size: 13)).frame(width: 25, height: 25)
                         .background(.white.opacity(model.muted.contains(app.id) ? 0.2 : 0.07), in: RoundedRectangle(cornerRadius: 10))
-                }.buttonStyle(.plain).help(model.muted.contains(app.id) ? "Zapnúť zvuk" : "Stíšiť")
-                    .accessibilityLabel("\(model.muted.contains(app.id) ? "Zapnúť zvuk" : "Stíšiť") \(app.name)")
+                }.buttonStyle(.plain).help(model.muted.contains(app.id) ? "Unmute" : "Mute")
+                    .accessibilityLabel("\(model.muted.contains(app.id) ? "Unmute" : "Mute") \(app.name)")
             }
             if let error = model.errors[app.id] {
                 Text(error).font(.system(size: 11)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-                Button("Skúsiť znova") { model.retry() }.font(.system(size: 11)).buttonStyle(.plain)
+                Button("Retry") { model.retry() }.font(.system(size: 11)).buttonStyle(.plain)
             }
         }.padding(.vertical, 8)
     }
     private var settingsPage: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Toggle("Spustiť pri prihlásení", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLogin($0) }))
+            Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLogin($0) }))
                 .toggleStyle(.switch).font(.system(size: 14)).padding(.top, 12)
             if let message = model.loginMessage { Text(message).font(.caption).foregroundStyle(.orange) }
             Divider()
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
-                    Text("Priehľadnosť panela").font(.system(size: 14, weight: .medium))
+                    Text("Panel transparency").font(.system(size: 14, weight: .medium))
                     Spacer()
                     Text("\(Int(model.transparency * 100)) %").font(.system(size: 12)).monospacedDigit()
                 }
-                GlassSlider(value: $model.transparency, label: "Priehľadnosť panela")
-                HStack { Text("Menej"); Spacer(); Text("Viac") }.font(.system(size: 11)).foregroundStyle(.secondary)
+                GlassSlider(value: $model.transparency, label: "Panel transparency")
+                HStack { Text("Less"); Spacer(); Text("More") }.font(.system(size: 11)).foregroundStyle(.secondary)
             }
             Divider()
             VStack(alignment: .leading, spacing: 5) {
-                Button("Vyžiadať povolenie zvuku") { model.requestAudioPermission() }
+                Button("Request audio permission") { model.requestAudioPermission() }
                     .disabled(model.requestingAudioPermission)
-                Button("Otvoriť systémové povolenia") { model.openAudioPermissionSettings() }
+                Button("Open system permissions") { model.openAudioPermissionSettings() }
                 if let message = model.permissionMessage {
                     Text(message).font(.caption).foregroundStyle(.orange)
                 }
             }.font(.system(size: 12))
             Divider()
             HStack {
-                Text("Volume 0.1.0 · beta").foregroundStyle(.tertiary)
+                Text("Volume Mixer 0.1.1 - beta").foregroundStyle(.tertiary)
                 Spacer()
-                Button("Ukončiť") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain).foregroundStyle(.secondary)
+                Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain).foregroundStyle(.secondary)
             }.font(.system(size: 11))
         }
     }

@@ -1,82 +1,80 @@
-# Volume
+# Volume Mixer for macOS
 
-Natívny mixér hlasitosti jednotlivých aplikácií pre macOS. Roblox môže hrať potichu a hovor zostať hlasný. Malý panel v hornej lište, tmavé priesvitné sklo a jednoduché slidery.
+<img src="assets/AppIcon.png" alt="Volume Mixer icon" width="128">
 
-**Stav: experimentálna verzia 0.1.0.** Zostavenie a automatické testy zvukového spracovania prešli. Použitie pri reálnom hovore FaceTime, potláčanie ozveny a dlhodobá stabilita ešte potrebujú používateľské overenie. Nejde o garantovanú náhradu systémového mixéra pre každú aplikáciu.
+**A small, native menu-bar mixer for individual app volumes on macOS.** Turn down a game while keeping your call or music audible. No subscription, account or cloud processing required.
 
-## Funkcie
+[Download the latest preview](https://github.com/d47607451-svg/volume-mixer/releases) | [Development notes](docs/DEVELOPMENT.md) | [Changelog](CHANGELOG.md)
 
-- Samostatná hlasitosť 0–100 % a stíšenie pre aplikácie so zvukom.
-- Automatické objavovanie zvukových procesov a ukladanie nastavení.
-- Kompaktný panel so zaoblenými rohmi bez hranatého rámu.
-- Systémové zvukové procesy v samostatnom rozbaľovacom paneli **System**, bežné aplikácie ostávajú samostatne. FaceTime dostane zrozumiteľný názov a ikonu pri aktívnej aplikácii.
-- Tmavý priesvitný panel; natívny Liquid Glass na macOS 26+ a rozmazané pozadie na starších verziách.
-- Nastaviteľná priehľadnosť pod ozubeným kolieskom.
-- Spustenie pri prihlásení cez systémový `SMAppService` (pri prvom bežnom spustení sa zapne).
-- Pri ukončení sa odstránia zvukové tapy a obnoví sa priame prehrávanie.
+> **Experimental preview:** Audio processing tests pass, but real-world call mixing, device switching and long-term stability still need validation. This is not a notarized production release.
 
-## Požiadavky
+## Features
 
-- macOS 15 alebo novší; Liquid Glass vyžaduje macOS 26+.
-- Predpripravený DMG alebo ZIP: Apple Silicon (M1 a novšie).
-- Prvá verzia je určená najmä pre **vstavané reproduktory**. Podporuje výstupy bez fyzických vstupných kanálov s kompatibilným 32-bitovým float PCM formátom. Niektoré Bluetooth/USB zariadenia zámerne odmietne; nesnaží sa otvoriť mikrofón.
+- Adjust or mute individual audio applications independently (0-100%).
+- See active apps in a compact, rounded menu-bar panel with adjustable transparency.
+- Keep system audio processes organized in a separate expandable **System** panel.
+- Identify normal applications automatically, including FaceTime when active.
+- Remember individual volume and mute settings, and optionally launch at login.
+- Native Liquid Glass on macOS 26+; a blurred material fallback on macOS 15.
+- Audio is processed locally in memory. No microphone access, saved recordings or network requests.
 
-## Stiahnutie a spustenie
+## Download and install
 
-1. Otvor [Releases](https://github.com/d47607451-svg/hlasitost/releases) a stiahni DMG s aplikáciou (alebo ZIP).
-2. Otvor DMG a pretiahni ikonu `Volume.app` na priečinok `Applications`. Pri ZIP najprv rozbaľ archív.
-3. Spusti appku a klikni na jej ikonu reproduktora v hornej lište.
-4. Spusti zvuk v požadovanej aplikácii a posuň jej slider.
-5. Pri prvom spustení appka automaticky spustí krátku súkromnú skúšku Core Audio, ktorá vyvolá systémové povolenie na zachytávanie systémového zvuku. Skúška nezachytáva zvuk iných aplikácií, nemá mikrofón ani zvukový výstup a nič neukladá. Potvrď systémový dialóg. V Nastaveniach appky je možné vyžiadať povolenie znova alebo otvoriť systémové povolenia. O udelení a uchovaní povolenia rozhoduje macOS; nová ad-hoc podpísaná verzia môže znovu vyžadovať súhlas.
+**Requirements:** macOS 15 or newer, Apple Silicon (M1 or later) for the supplied builds. The first release is mainly intended for built-in speakers. Some USB/Bluetooth outputs or protected audio may not work. Intel builds are not currently verified.
 
-Táto beta je podpísaná lokálne (ad-hoc), **nie Developer ID certifikátom a nie je notarizovaná Apple**. macOS preto môže stiahnutú appku zablokovať. Alternatívou je zostaviť zdrojový kód lokálne. Nevypínaj systémové bezpečnostné ochrany. Pre bežnú distribúciu bez týchto obmedzení bude potrebný Developer ID podpis a notarizácia.
+1. Visit [Releases](https://github.com/d47607451-svg/volume-mixer/releases) and download the latest `Volume-Mixer-*-macOS-arm64.dmg`.
+2. Open the DMG. Drag **Volume Mixer** on the left into **Applications** on the right.
+3. Open Volume Mixer from Applications and select the speaker icon in the menu bar.
+4. Allow the macOS system audio permission when prompted. Play sound in an app and adjust its own slider.
 
-V nastaveniach pod ⚙️ je automatické spustenie aj priehľadnosť. Vypnutie appky obnoví priame prehrávanie; uložené hlasitosti sa použijú pri ďalšom spustení.
+The installer opens a small window with custom artwork, the app icon on the left, a directional arrow and Applications on the right.
 
-## Mikrofón a súkromie
+A ZIP is also provided. Extract it and move the application to Applications. SHA-256 checksums are available with each release.
 
-Appka nemení vstupnú hlasitosť, vybraný mikrofón ani jeho efekty. Nemá oprávnenie na mikrofón a nepoužíva sieť. Spracúva prehrávaný zvuk iba v pamäti, nič nenahráva do súborov a nič neodosiela.
+**Signing:** Preview builds are ad-hoc signed, not Developer ID signed or Apple-notarized. macOS may prevent a downloaded build from launching. For development, build locally from source. Do not disable system security protections. A notarized Developer ID build is needed for normal distribution. Permissions are controlled by macOS, and new ad-hoc builds can trigger another prompt.
 
-Presmerovanie výstupu však môže ovplyvniť správanie potláčania ozveny v komunikačných aplikáciách. Kvalitu hovoru cez reproduktory treba otestovať na konkrétnom Macu; zatiaľ ju negarantujeme.
+## Privacy and audio behavior
 
-## Zostavenie z terminálu
+Volume Mixer uses Core Audio process taps to adjust playback in memory. It does not record audio to disk, transmit audio, access microphones or change input volume. At 100%, direct playback is restored. On quit, the app removes audio routes and restores direct playback. Unsupported formats or routes are rejected; changing devices or processes may briefly interrupt playback. Audio routing may affect echo cancellation in calling apps, so real-world call quality is not yet guaranteed.
 
-Potrebuješ Xcode 26+ (SDK s Liquid Glass) a aktívne vývojové nástroje.
+## Build from source
+
+Requires Xcode 26+ (for the Liquid Glass SDK) and active command-line tools. Use the existing Swift Package in Xcode or run:
 
 ```bash
-git clone https://github.com/d47607451-svg/hlasitost.git
-cd hlasitost
+git clone https://github.com/d47607451-svg/volume-mixer.git
+cd volume-mixer
 swift test
 bash build.sh
-bash package-dmg.sh
-open dist/Volume.app
+open 'dist/Volume Mixer.app'
 ```
 
-Build vytvorí `.app` a ZIP; `package-dmg.sh` pridá klasický inštalačný DMG a SHA-256 kontrolné súčty oboch archívov v `dist/`. Script je určený pre zostavovanie vydania na Apple Silicon. Pre vývoj môžeš otvoriť `Package.swift` v Xcode. Režim `--preview --show` zobrazí ukážkové aplikácie bez zásahu do zvuku a bez registrácie pri prihlásení.
+To build the styled drag-and-drop DMG, install `dmgbuild` in a dedicated Python virtual environment:
 
-## Ako je postavená
+```bash
+python3 -m venv .venv-dmg
+source .venv-dmg/bin/activate
+python -m pip install dmgbuild==1.6.5
+bash package-dmg.sh
+```
 
-- **SwiftUI + AppKit:** menu bar panel, animácie, nastavenia a prístupné slidery s ovládaním šípkami.
-- **Core Audio Process Taps:** zachytenie výstupu konkrétnych procesov, súkromné agregované zariadenie a prehratie zoslabenej vzorky.
-- **Objective-C/C:** callback bez alokácií a zámkov; atómová cieľová hlasitosť a 5 ms prechod obmedzujúci kliknutie pri posune.
-- **100 %:** pôvodné priame prehrávanie bez tapu. Pri nižšej hlasitosti ide o násobenie PCM vzoriek, bez EQ, kompresora alebo zosilňovania nad 100 %.
-- **UserDefaults:** iba hlasitosti, stíšenie a priehľadnosť.
+The `dist/` folder contains the app, ZIP, DMG and `SHA256SUMS.txt`. An optional `SIGNING_IDENTITY` lets a developer provide a valid signing certificate. `--preview --show` renders sample apps without changing system audio or registering a login item.
 
-Audio jadro overuje formát skôr, než spustí presmerovanie. Pri zlyhaní sa tap odstráni; kontrola bežiaceho spracovania môže obnovu vykonať až pri ďalšej kontrole v intervale 1,5 s. Zmena výstupu alebo procesov môže spôsobiť krátke prerušenie. Aplikácie s chráneným obsahom alebo zvláštnym smerovaním zvuku nemusia fungovať. Helper procesy nie je vždy možné priradiť k správnej aplikácii.
+## Architecture
 
-## Overenie
+- **SwiftUI + AppKit:** native menu-bar panel, sliders, UI and settings.
+- **Core Audio:** process taps and a private aggregate device for volume attenuation.
+- **Objective-C/C:** real-time PCM processing, bounded gain and short smooth transitions; no locks or allocations in the render callback.
+- **UserDefaults:** volume, mute and transparency preferences.
 
-Automatické testy kontrolujú presné zachovanie PCM pri jednotkovom zisku, stereo/polaritu pri znížení, stíšenie, plynulý prechod, ohraničenie zisku a bezpečné odmietnutie rozdielnych kanálov. Nenahrádzajú počúvanie ani testovanie skutočného hovoru.
+The project's internal Swift package is named `Hlasitost` for compatibility. The product and visible UI are **Volume Mixer**, with **Volume** in the menu itself.
 
-Pred stabilným vydaním treba potvrdiť Roblox + FaceTime, prepnutie výstupu, uspatie/prebudenie, opätovné spustenie aplikácií a registráciu po prihlásení na inom Macu.
+## Reporting issues
 
-## Referencie
+Please include your macOS version, Mac model, audio output type, the application affected and steps to reproduce. Do not include private logs, recordings, passwords or personal information. [Open an issue](https://github.com/d47607451-svg/volume-mixer/issues).
+
+## References
 
 - [Apple: Core Audio taps](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps)
 - [Apple: Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass)
-- Vizuálna inšpirácia: [awesome-liquid-glass](https://github.com/GetStream/awesome-liquid-glass), [liquid-bar](https://github.com/jbroma/liquid-bar). Kód týchto projektov nebol kopírovaný.
-
-## Dokumentácia projektu
-
-- [Architektúra, súkromie a testovanie](docs/DEVELOPMENT.md)
-- [Zmeny medzi verziami](CHANGELOG.md)
+- Visual inspiration: [awesome-liquid-glass](https://github.com/GetStream/awesome-liquid-glass), [liquid-bar](https://github.com/jbroma/liquid-bar). No code copied from these projects.
