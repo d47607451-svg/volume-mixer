@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 — local candidate (2026-12-29)
+
+- Keep the mixer visible while Settings or System opens as a matching right-side panel.
+- Add a top-left zoom reveal at fixed native-window dimensions; respect Reduce Motion and the Animations setting.
+- Make slider thumbs react to press and drag direction, then settle smoothly on release.
+
 ## 1.0.1 — local candidate (2026-12-29)
 
 - Replace glass scaling and shifting page geometry with composited window fade and lightweight content transitions.

@@ -46,28 +46,49 @@ struct GlassSlider: View {
     @Binding var value: Double
     var label: String
     @State private var hovering = false
+    @State private var dragging = false
+    @State private var direction: CGFloat = 0
+    @State private var lastX: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mixerAnimationsEnabled) private var animationsEnabled
     var body: some View {
         GeometryReader { geo in
-            let travel = max(1, geo.size.width - 22)
+            let motion = animationsEnabled && !reduceMotion
+            let travel = max(1, geo.size.width - 24)
+            let center = 12 + travel * value
+            let thumbWidth: CGFloat = motion && dragging ? 33 + abs(direction) * 5 : 24
+            let thumbHeight: CGFloat = motion && dragging ? 19 : (hovering ? 17 : 15)
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.12)) .frame(height: 5)
-                Capsule().fill(.white.opacity(0.9)).frame(width: 11 + travel * value, height: 5)
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                Capsule().fill(.white.opacity(0.12)).frame(height: 5)
+                Capsule().fill(.white.opacity(0.9)).frame(width: center, height: 5)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(LinearGradient(colors: [.white, .white.opacity(0.7)], startPoint: .top, endPoint: .bottom))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.9), lineWidth: 0.6))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.9), lineWidth: 0.6))
                     .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
-                    .frame(width: 22, height: hovering ? 17 : 15)
-                    .offset(x: travel * value)
+                    .frame(width: thumbWidth, height: thumbHeight)
+                    .offset(x: min(max(0, center - thumbWidth / 2 + direction * 3), max(0, geo.size.width - thumbWidth)))
             }
-            .frame(height: geo.size.height)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { gesture in
-                value = min(1, max(0, (gesture.location.x - 11) / travel))
+                if !dragging {
+                    withAnimation(motion ? .easeOut(duration: 0.12) : nil) { dragging = true }
+                }
+                let delta = gesture.location.x - (lastX ?? gesture.location.x)
+                if motion && abs(delta) > 0.2 { direction = min(1, max(-1, delta / 5)) }
+                lastX = gesture.location.x
+                let next = min(1, max(0, (gesture.location.x - 12) / travel))
+                if value != next { value = next }
+            }.onEnded { _ in
+                lastX = nil
+                withAnimation(motion ? .spring(response: 0.24, dampingFraction: 0.8) : nil) {
+                    dragging = false
+                    direction = 0
+                }
             })
-            .onHover { hovering = $0 }
-            .animation(animationsEnabled && !reduceMotion ? .easeOut(duration: 0.15) : nil, value: hovering)
+            .onHover { hover in
+                withAnimation(motion ? .easeOut(duration: 0.12) : nil) { hovering = hover }
+            }
         }
         .frame(height: 22)
         .accessibilityElement()
@@ -89,20 +110,21 @@ struct GlassSlider: View {
 struct MixerView: View {
     @ObservedObject var model: MixerModel
     var onSizeChange: (CGSize) -> Void = { _ in }
-    @State var settings = false
-    @State private var showSystem = false
-    @State private var systemVisible = false
-    @State private var pageVisible = true
-    @State private var pageGeneration = 0
-    @State private var systemGeneration = 0
+    private enum SidePage: Equatable { case settings, system }
+    @State private var sidePage: SidePage?
+    @State private var sideVisible = false
+    @State private var sideGeneration = 0
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    private let sideWidth: CGFloat = 240
+    private let sideHeight: CGFloat = 365
+
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: 12) {
             mainCard
-            if showSystem && !settings {
-                systemCard
-                    .opacity(systemVisible ? 1 : 0)
-                    .allowsHitTesting(systemVisible)
+            if let sidePage {
+                sideCard(sidePage)
+                    .allowsHitTesting(sideVisible)
+                    .accessibilityHidden(!sideVisible)
             }
         }
         .fixedSize(horizontal: true, vertical: true)
@@ -115,24 +137,16 @@ struct MixerView: View {
     private var mainCard: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                if settings {
-                    Button { changePage() } label: { Image(systemName: "chevron.left").font(.system(size: 14, weight: .medium)) }
-                        .buttonStyle(.plain).help("Back to mixer")
-                }
-                Text(settings ? "Settings" : "Volume").font(.system(size: 19, weight: .semibold))
+                Text("Volume").font(.system(size: 19, weight: .semibold))
                 Spacer()
-                if !settings {
-                    Button { changePage() } label: { Image(systemName: "gearshape").font(.system(size: 16)) }
-                        .buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
+                Button { toggleSide(.settings) } label: {
+                    Image(systemName: "gearshape").font(.system(size: 16))
+                        .foregroundStyle(sidePage == .settings && sideVisible ? .white : .secondary)
                 }
+                .buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
             }.padding(.bottom, 11)
             Divider().overlay(.white.opacity(0.08))
-            Group {
-                if settings { settingsPage } else { mixerPage }
-            }
-            .opacity(pageVisible ? 1 : 0)
-            .offset(y: pageVisible ? 0 : 3)
-            .clipped()
+            mixerPage
         }
         .padding(15)
         .frame(width: 270)
@@ -140,28 +154,48 @@ struct MixerView: View {
         .modifier(GlassSurface(transparency: model.transparency))
     }
 
-    private var systemCard: some View {
+    private func sideCard(_ page: SidePage) -> some View {
+        // Keep the native window and glass material at their finished size.
+        // Reveal a rounded mask and transform only the lightweight contents.
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(systemName: "gearshape.2.fill").font(.system(size: 17))
-                Text("System").font(.system(size: 19, weight: .semibold))
+                Image(systemName: page == .settings ? "gearshape" : "gearshape.2.fill").font(.system(size: 17))
+                Text(page == .settings ? "Settings" : "System").font(.system(size: 19, weight: .semibold))
                 Spacer()
-                Button { setSystem(open: false) } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 16)) }
-                    .buttonStyle(.plain).accessibilityLabel("Close System")
+                Button { setSide(nil) } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 16))
+                }
+                .buttonStyle(.plain).accessibilityLabel(page == .settings ? "Close Settings" : "Close System")
             }.padding(.bottom, 11)
             Divider()
-            if model.systemApps.isEmpty {
+            if page == .settings {
+                ScrollView { settingsPage }.scrollIndicators(.automatic)
+            } else if model.systemApps.isEmpty {
                 Text("No system audio right now.").font(.system(size: 12))
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 16)
+                Spacer(minLength: 0)
             } else {
-                appList(model.systemApps)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(model.systemApps) { app in
+                            appRow(app)
+                            if app.id != model.systemApps.last?.id { Divider().overlay(.white.opacity(0.04)) }
+                        }
+                    }
+                }.scrollIndicators(.automatic)
             }
         }
         .padding(15)
-        .frame(width: 270)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: sideWidth, height: sideHeight, alignment: .topLeading)
+        .scaleEffect(sideVisible ? 1 : 0.92, anchor: .topLeading)
         .modifier(GlassSurface(transparency: model.transparency))
+        .mask(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .frame(width: sideWidth, height: sideHeight)
+                .scaleEffect(sideVisible ? 1 : 0.28, anchor: .topLeading)
+        }
+        .opacity(sideVisible ? 1 : 0)
     }
 
     private var motionEnabled: Bool { model.animationsEnabled && !reduceMotion }
@@ -172,49 +206,38 @@ struct MixerView: View {
         withTransaction(transaction, changes)
     }
 
-    private func changePage() {
-        pageGeneration += 1
-        let generation = pageGeneration
-        systemGeneration += 1
-        let animated = motionEnabled
-        // Size the destination immediately; only animate its pixels after
-        // layout. This avoids an animated NSPanel frame fighting SwiftUI.
-        withoutMotion {
-            showSystem = false
-            systemVisible = false
-            settings.toggle()
-            pageVisible = !animated
-        }
-        DispatchQueue.main.async {
-            guard generation == pageGeneration else { return }
-            withAnimation(animated ? .easeOut(duration: 0.16) : nil) {
-                pageVisible = true
-            }
-            if settings { model.refreshLogin() }
-        }
+    private func toggleSide(_ page: SidePage) {
+        setSide(sidePage == page && sideVisible ? nil : page)
     }
 
-    private func setSystem(open: Bool) {
-        systemGeneration += 1
-        let generation = systemGeneration
+    private func setSide(_ page: SidePage?) {
+        sideGeneration += 1
+        let generation = sideGeneration
         let animated = motionEnabled
-        if open {
+        if let page {
             withoutMotion {
-                showSystem = true
-                systemVisible = !animated
+                sidePage = page
+                sideVisible = !animated
             }
-            DispatchQueue.main.async {
-                guard generation == systemGeneration else { return }
-                withAnimation(animated ? .easeOut(duration: 0.16) : nil) { systemVisible = true }
+            // Let AppKit reserve the entire side panel before the reveal.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.025) {
+                guard generation == sideGeneration else { return }
+                withAnimation(animated ? .timingCurve(0.20, 0.78, 0.25, 1, duration: 0.27) : nil) { sideVisible = true }
+                if page == .settings {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + (animated ? 0.30 : 0)) {
+                        guard generation == sideGeneration else { return }
+                        model.refreshLogin()
+                    }
+                }
             }
         } else if animated {
-            withAnimation(.easeIn(duration: 0.11)) { systemVisible = false }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                guard generation == systemGeneration else { return }
-                withoutMotion { showSystem = false }
+            withAnimation(.easeIn(duration: 0.16)) { sideVisible = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                guard generation == sideGeneration else { return }
+                withoutMotion { sidePage = nil }
             }
         } else {
-            withoutMotion { systemVisible = false; showSystem = false }
+            withoutMotion { sideVisible = false; sidePage = nil }
         }
     }
 
@@ -242,7 +265,7 @@ struct MixerView: View {
             }
             Divider().overlay(.white.opacity(0.08))
             Button {
-                setSystem(open: !systemVisible)
+                toggleSide(.system)
             } label: {
                 HStack(spacing: 9) {
                     Image(systemName: "gearshape.2.fill").font(.system(size: 16))
@@ -251,7 +274,7 @@ struct MixerView: View {
                     Text("System").font(.system(size: 13, weight: .semibold))
                     Spacer()
                     Text("\(model.systemApps.count)").font(.system(size: 12)).foregroundStyle(.secondary)
-                    Image(systemName: systemVisible ? "chevron.left" : "chevron.right").font(.system(size: 12, weight: .semibold))
+                    Image(systemName: sidePage == .system && sideVisible ? "chevron.left" : "chevron.right").font(.system(size: 12, weight: .semibold))
                 }
                 .contentShape(Rectangle())
                 .padding(.vertical, 7)
