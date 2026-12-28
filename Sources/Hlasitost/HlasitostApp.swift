@@ -48,6 +48,11 @@ import AudioBridge
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var item: NSStatusItem!
     private var panel: MixerPanel!
+    private var sidePanel: MixerPanel!
+    private let presentation = MixerPresentation()
+    private var sideGeneration = 0
+    private var systemRowCenter: CGFloat = 140
+    private var sideCloseTask: Task<Void, Never>?
     private var model: MixerModel!
     private var preferredSize = NSSize(width: 270, height: 230)
     private var outsideMonitor: Any?
@@ -71,25 +76,21 @@ import AudioBridge
             button.action = #selector(toggle)
             button.sendAction(on: [.leftMouseUp])
         }
-        panel = MixerPanel(contentRect: NSRect(origin: .zero, size: preferredSize),
-                           styleMask: [.borderless, .nonactivatingPanel],
-                           backing: .buffered, defer: false)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.isFloatingPanel = true
-        panel.level = .popUpMenu
-        panel.hidesOnDeactivate = false
-        panel.isReleasedWhenClosed = false
-        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient, .ignoresCycle]
-        panel.appearance = NSAppearance(named: .darkAqua)
-        panel.delegate = self
-        panel.onEscape = { [weak self] in self?.hide() }
-        let controller = NSHostingController(rootView: MixerView(model: model, onSizeChange: { [weak self] size in
-            self?.resize(to: size)
-        }))
+        panel = makePanel(size: preferredSize)
+        sidePanel = makePanel(size: NSSize(width: MixerView.sideWidth, height: presentation.sideHeight))
+        let controller = NSHostingController(rootView: MixerView(model: model, presentation: presentation,
+            onSizeChange: { [weak self] size in self?.resize(to: size) },
+            onSystemRow: { [weak self] center in
+                guard let self, abs(self.systemRowCenter - center) > 0.5 else { return }
+                self.systemRowCenter = center
+                if self.presentation.sidePage == .system { self.positionSide() }
+            }, onToggleSide: { [weak self] page in self?.toggleSide(page) }))
         controller.sizingOptions = []
         panel.contentViewController = controller
+        let sideController = NSHostingController(rootView: MixerView(model: model, presentation: presentation, isSide: true,
+            onToggleSide: { [weak self] page in self?.toggleSide(page) }))
+        sideController.sizingOptions = []
+        sidePanel.contentViewController = sideController
         DispatchQueue.main.async {
             self.show()
             self.model.requestAudioPermissionOnFirstLaunch()
@@ -98,6 +99,96 @@ import AudioBridge
             model.setLogin(true)
             if model.launchAtLogin { UserDefaults.standard.set(true, forKey: "loginConfigured") }
         }
+    }
+
+    private func makePanel(size: NSSize) -> MixerPanel {
+        let window = MixerPanel(contentRect: NSRect(origin: .zero, size: size),
+                                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = true
+        window.isFloatingPanel = true
+        window.level = .popUpMenu
+        window.hidesOnDeactivate = false
+        window.isReleasedWhenClosed = false
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.delegate = self
+        window.onEscape = { [weak self] in self?.hide() }
+        return window
+    }
+
+    private func positionSide() {
+        guard let page = presentation.sidePage, let panel, let sidePanel,
+              let screen = panel.screen ?? NSScreen.main else { return }
+        let visible = screen.visibleFrame.insetBy(dx: 6, dy: 6)
+        let width = MixerView.sideWidth
+        let preferredTop = page == .system
+            ? panel.frame.maxY - systemRowCenter + MixerView.sideHeaderCenter
+            : panel.frame.maxY
+        let top = min(visible.maxY, max(visible.minY + 125, preferredTop))
+        let height = min(365, max(125, top - visible.minY))
+        let right = panel.frame.maxX + 12
+        let x = right + width <= visible.maxX ? right : max(visible.minX, panel.frame.minX - width - 12)
+        if abs(presentation.sideHeight - height) > 0.5 { presentation.sideHeight = height }
+        sidePanel.setFrame(NSRect(x: x, y: top - height, width: width, height: height), display: false, animate: false)
+    }
+
+    private func toggleSide(_ requested: MixerSidePage?) {
+        guard wantsVisible else { return }
+        if requested == nil || (requested == presentation.sidePage && presentation.sideVisible) {
+            closeSide(animated: shouldAnimate)
+            return
+        }
+        guard let requested else { return }
+        sideGeneration += 1
+        let generation = sideGeneration
+        sideCloseTask?.cancel()
+        let animated = shouldAnimate
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            presentation.sidePage = requested
+            presentation.sideVisible = !animated
+        }
+        positionSide()
+        sidePanel.alphaValue = 1
+        sidePanel.contentView?.layoutSubtreeIfNeeded()
+        sidePanel.orderFrontRegardless()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.wantsVisible, self.sideGeneration == generation else { return }
+            withAnimation(animated ? .timingCurve(0.20, 0.78, 0.25, 1, duration: 0.27) : nil) {
+                self.presentation.sideVisible = true
+            }
+            if requested == .settings {
+                DispatchQueue.main.asyncAfter(deadline: .now() + (animated ? 0.30 : 0)) { [weak self] in
+                    guard let self, self.sideGeneration == generation else { return }
+                    self.model.refreshLogin()
+                }
+            }
+        }
+    }
+
+    private func closeSide(animated: Bool) {
+        sideGeneration += 1
+        let generation = sideGeneration
+        sideCloseTask?.cancel()
+        guard presentation.sidePage != nil else { return }
+        withAnimation(animated ? .easeIn(duration: 0.16) : nil) { presentation.sideVisible = false }
+        let finish = { [weak self] in
+            guard let self, self.sideGeneration == generation else { return }
+            let wasKey = self.sidePanel.isKeyWindow
+            self.sidePanel.orderOut(nil)
+            self.presentation.sidePage = nil
+            if wasKey && self.wantsVisible { self.panel.makeKey() }
+        }
+        if animated {
+            sideCloseTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 180_000_000)
+                guard !Task.isCancelled else { return }
+                finish()
+            }
+        } else { finish() }
     }
 
     private func anchoredFrame(size: NSSize) -> NSRect? {
@@ -126,6 +217,7 @@ import AudioBridge
             self.preferredSize = newSize
             if let frame = self.anchoredFrame(size: newSize) {
                 self.panel.setFrame(frame, display: self.panel.isVisible, animate: false)
+                if self.presentation.sidePage != nil { self.positionSide() }
             }
         }
     }
@@ -153,6 +245,8 @@ import AudioBridge
         // Never block the opening animation on synchronous CoreAudio discovery.
         guard let frame = anchoredFrame(size: preferredSize) else { return }
         let wasVisible = panel.isVisible
+        // Every new opening starts with the Volume card only.
+        if !wantsVisible { closeSide(animated: false) }
         wantsVisible = true
         panel.setFrame(frame, display: false, animate: false)
         if !wasVisible { panel.alphaValue = shouldAnimate ? 0 : 1 }
@@ -169,6 +263,7 @@ import AudioBridge
     private func hide(immediately: Bool = false) {
         guard wantsVisible || immediately else { return }
         wantsVisible = false
+        closeSide(animated: !immediately && shouldAnimate)
         closeTask?.cancel()
         if let monitor = outsideMonitor { NSEvent.removeMonitor(monitor); outsideMonitor = nil }
         let animated = !immediately && shouldAnimate
@@ -183,7 +278,12 @@ import AudioBridge
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        if panel?.isVisible == true { hide() }
+        // Changing focus between the two panels is not a dismissal.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.wantsVisible else { return }
+            if self.panel.isKeyWindow || self.sidePanel.isKeyWindow { return }
+            self.hide()
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

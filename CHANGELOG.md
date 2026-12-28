@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 — local candidate (2026-12-29)
+
+- Start each menu-bar opening with Volume only, resetting any subpanel.
+- Use an independent fixed-size native side panel to avoid moving the main card while the submenu opens.
+- Align the System header with its source row, keeping it on screen.
+
 ## 1.0.2 — local candidate (2026-12-29)
 
 - Keep the mixer visible while Settings or System opens as a matching right-side panel.
