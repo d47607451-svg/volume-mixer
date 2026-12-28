@@ -41,8 +41,14 @@ struct AudioApp: Identifiable {
 
 @MainActor final class MixerModel: ObservableObject {
     @Published var apps: [AudioApp] = []
-    var regularApps: [AudioApp] { apps.filter { !$0.isSystem } }
-    var systemApps: [AudioApp] { apps.filter { $0.isSystem } }
+    var regularApps: [AudioApp] { apps.filter { !$0.isSystem && (!onlyPlayingApps || $0.active || errors[$0.id] != nil) } }
+    var systemApps: [AudioApp] { apps.filter { $0.isSystem && (!onlyPlayingApps || $0.active || errors[$0.id] != nil) } }
+    @Published var animationsEnabled: Bool {
+        didSet { if !preview { UserDefaults.standard.set(animationsEnabled, forKey: "animationsEnabled") } }
+    }
+    @Published var onlyPlayingApps: Bool {
+        didSet { if !preview { UserDefaults.standard.set(onlyPlayingApps, forKey: "onlyPlayingApps") } }
+    }
     @Published var volumes: [String: Double]
     @Published var muted: Set<String>
     @Published var errors: [String: String] = [:]
@@ -54,7 +60,7 @@ struct AudioApp: Identifiable {
     private var initialPermissionPending = false
     private static let permissionAttemptKey = "systemAudioPermissionPromptAttemptedV1"
     @Published var transparency: Double {
-        didSet { UserDefaults.standard.set(transparency, forKey: "transparency") }
+        didSet { if !preview { UserDefaults.standard.set(transparency, forKey: "transparency") } }
     }
     private var routes: [String: OpaquePointer] = [:]
     private var routedProcesses: [String: [AudioObjectID]] = [:]
@@ -67,6 +73,8 @@ struct AudioApp: Identifiable {
 
     init(preview: Bool = false) {
         self.preview = preview
+        animationsEnabled = UserDefaults.standard.object(forKey: "animationsEnabled") as? Bool ?? true
+        onlyPlayingApps = UserDefaults.standard.bool(forKey: "onlyPlayingApps")
         volumes = UserDefaults.standard.dictionary(forKey: "volumes") as? [String: Double] ?? [:]
         muted = Set(UserDefaults.standard.stringArray(forKey: "muted") ?? [])
         transparency = UserDefaults.standard.object(forKey: "transparency") as? Double ?? 0.55

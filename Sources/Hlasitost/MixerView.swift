@@ -1,6 +1,16 @@
 import SwiftUI
 import AppKit
 
+private struct MixerAnimationsKey: EnvironmentKey {
+    static let defaultValue = true
+}
+extension EnvironmentValues {
+    var mixerAnimationsEnabled: Bool {
+        get { self[MixerAnimationsKey.self] }
+        set { self[MixerAnimationsKey.self] = newValue }
+    }
+}
+
 struct GlassSurface: ViewModifier {
     var transparency: Double
     func body(content: Content) -> some View {
@@ -36,6 +46,8 @@ struct GlassSlider: View {
     @Binding var value: Double
     var label: String
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.mixerAnimationsEnabled) private var animationsEnabled
     var body: some View {
         GeometryReader { geo in
             let travel = max(1, geo.size.width - 22)
@@ -55,7 +67,7 @@ struct GlassSlider: View {
                 value = min(1, max(0, (gesture.location.x - 11) / travel))
             })
             .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.15), value: hovering)
+            .animation(animationsEnabled && !reduceMotion ? .easeOut(duration: 0.15) : nil, value: hovering)
         }
         .frame(height: 22)
         .accessibilityElement()
@@ -83,9 +95,12 @@ struct MixerView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             mainCard
-            if showSystem && !settings { systemCard }
+            if showSystem && !settings {
+                systemCard.transition(.move(edge: .leading).combined(with: .opacity))
+            }
         }
         .fixedSize(horizontal: true, vertical: true)
+        .environment(\.mixerAnimationsEnabled, model.animationsEnabled)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
             onSizeChange(newSize)
         }
@@ -97,7 +112,7 @@ struct MixerView: View {
                 if settings {
                     Button { changePage() } label: { Image(systemName: "chevron.left").font(.system(size: 14, weight: .medium)) }
                         .buttonStyle(.plain).help("Back to mixer")
-                } else { Image(systemName: "speaker.wave.2.fill").font(.system(size: 17)) }
+                }
                 Text(settings ? "Settings" : "Volume").font(.system(size: 19, weight: .semibold))
                 Spacer()
                 if !settings {
@@ -106,7 +121,18 @@ struct MixerView: View {
                 }
             }.padding(.bottom, 11)
             Divider().overlay(.white.opacity(0.08))
-            if settings { settingsPage.transition(.opacity) } else { mixerPage.transition(.opacity) }
+            ZStack(alignment: .top) {
+                if settings {
+                    settingsPage.transition(.asymmetric(
+                        insertion: .move(edge: .trailing).combined(with: .opacity),
+                        removal: .move(edge: .trailing).combined(with: .opacity)))
+                } else {
+                    mixerPage.transition(.asymmetric(
+                        insertion: .move(edge: .leading).combined(with: .opacity),
+                        removal: .move(edge: .leading).combined(with: .opacity)))
+                }
+            }
+            .clipped()
         }
         .padding(15)
         .frame(width: 270)
@@ -120,7 +146,7 @@ struct MixerView: View {
                 Image(systemName: "gearshape.2.fill").font(.system(size: 17))
                 Text("System").font(.system(size: 19, weight: .semibold))
                 Spacer()
-                Button { showSystem = false } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 16)) }
+                Button { animate { showSystem = false } } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 16)) }
                     .buttonStyle(.plain).accessibilityLabel("Close System")
             }.padding(.bottom, 11)
             Divider()
@@ -138,8 +164,12 @@ struct MixerView: View {
         .modifier(GlassSurface(transparency: model.transparency))
     }
 
+    private func animate(_ changes: () -> Void) {
+        withAnimation(reduceMotion || !model.animationsEnabled ? nil : .spring(response: 0.3, dampingFraction: 0.9), changes)
+    }
+
     private func changePage() {
-        withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.88)) {
+        animate {
             showSystem = false
             settings.toggle()
         }
@@ -169,7 +199,7 @@ struct MixerView: View {
             }
             Divider().overlay(.white.opacity(0.08))
             Button {
-                showSystem.toggle()
+                animate { showSystem.toggle() }
             } label: {
                 HStack(spacing: 9) {
                     Image(systemName: "gearshape.2.fill").font(.system(size: 16))
@@ -231,35 +261,65 @@ struct MixerView: View {
         }.padding(.vertical, 8)
     }
     private var settingsPage: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLogin($0) }))
-                .toggleStyle(.switch).font(.system(size: 14)).padding(.top, 12)
-            if let message = model.loginMessage { Text(message).font(.caption).foregroundStyle(.orange) }
-            Divider()
-            VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                sectionLabel("GENERAL")
+                settingToggle("Launch at login", symbol: "power", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLogin($0) }))
+                if let message = model.loginMessage { Text(message).font(.caption).foregroundStyle(.orange) }
+                settingToggle("Only playing apps", symbol: "waveform", isOn: $model.onlyPlayingApps)
+                Text("Hide idle apps. Saved volumes stay the same.")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+            Divider().opacity(0.55)
+            VStack(alignment: .leading, spacing: 10) {
+                sectionLabel("APPEARANCE")
+                settingToggle("Animations", symbol: "sparkles", isOn: $model.animationsEnabled)
+                if reduceMotion {
+                    Text("Reduce Motion is enabled in macOS.")
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                }
                 HStack {
-                    Text("Panel transparency").font(.system(size: 14, weight: .medium))
+                    Text("Transparency").font(.system(size: 12))
                     Spacer()
-                    Text("\(Int(model.transparency * 100)) %").font(.system(size: 12)).monospacedDigit()
+                    Text("\(Int(model.transparency * 100)) %")
+                        .font(.system(size: 11, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(.secondary)
                 }
                 GlassSlider(value: $model.transparency, label: "Panel transparency")
-                HStack { Text("Less"); Spacer(); Text("More") }.font(.system(size: 11)).foregroundStyle(.secondary)
+                HStack { Text("Solid"); Spacer(); Text("Clear") }.font(.system(size: 10)).foregroundStyle(.secondary)
             }
-            Divider()
-            VStack(alignment: .leading, spacing: 5) {
-                Button("Request audio permission") { model.requestAudioPermission() }
-                    .disabled(model.requestingAudioPermission)
-                Button("Open system permissions") { model.openAudioPermissionSettings() }
-                if let message = model.permissionMessage {
-                    Text(message).font(.caption).foregroundStyle(.orange)
-                }
-            }.font(.system(size: 12))
-            Divider()
+            Divider().opacity(0.55)
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("System audio access lets Volume Mixer adjust each app. Your microphone stays unchanged.")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                    Button("Request permission") { model.requestAudioPermission() }
+                        .disabled(model.requestingAudioPermission || model.preview)
+                    Button("Open System Settings") { model.openAudioPermissionSettings() }
+                    if let message = model.permissionMessage { Text(message).font(.caption).foregroundStyle(.orange) }
+                }.padding(.top, 6).font(.system(size: 11))
+            } label: {
+                Label("Audio access", systemImage: "lock.shield").font(.system(size: 12))
+            }
+            Divider().opacity(0.55)
             HStack {
-                Text("Volume Mixer 0.1.1 - beta").foregroundStyle(.tertiary)
+                Text("Volume Mixer \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0")")
+                    .foregroundStyle(.tertiary)
                 Spacer()
                 Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain).foregroundStyle(.secondary)
-            }.font(.system(size: 11))
+            }.font(.system(size: 10))
+        }.padding(.top, 14)
+    }
+
+    private func sectionLabel(_ title: String) -> some View {
+        Text(title).font(.system(size: 9, weight: .semibold)).tracking(1).foregroundStyle(.tertiary)
+    }
+
+    private func settingToggle(_ title: String, symbol: String, isOn: Binding<Bool>) -> some View {
+        HStack {
+            Label(title, systemImage: symbol).font(.system(size: 12))
+            Spacer()
+            Toggle(title, isOn: isOn).labelsHidden()
+                .toggleStyle(.switch).controlSize(.mini).accessibilityLabel(title)
         }
     }
 }

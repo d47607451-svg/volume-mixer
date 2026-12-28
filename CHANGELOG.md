@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0 (2026-12-29)
+
+- Soft spring opening from the menu-bar icon, with a matching closing animation and safe rapid reopening.
+- Sideways transitions between the mixer and Settings, plus animated System submenu changes.
+- Cleaner header: only Volume, without the decorative speaker icon.
+- Organized General, Appearance and Audio access settings.
+- Added remembered Animations and Only playing apps options; hiding apps never changes their saved volumes or audio routes.
+- Respects the macOS Reduce Motion preference.
+- Shows the version from the app bundle instead of a hard-coded beta label.
+- User-confirmed FaceTime attenuation and mute on their Mac; the audio engine is unchanged in this release.
+- Still ad-hoc signed and not Apple-notarized. See README for distribution and hardware limitations.
+
+
 ## 0.1.1 — experimental preview (2026-12-28)
 
 - Renamed the product to Volume Mixer; the compact menu still says Volume.

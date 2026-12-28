@@ -4,14 +4,16 @@
 
 **A small, native menu-bar mixer for individual app volumes on macOS.** Turn down a game while keeping your call or music audible. No subscription, account or cloud processing required.
 
-[Download the latest preview](https://github.com/d47607451-svg/volume-mixer/releases) | [Development notes](docs/DEVELOPMENT.md) | [Changelog](CHANGELOG.md)
+[Download Volume Mixer 1.0](https://github.com/d47607451-svg/volume-mixer/releases) | [Development notes](docs/DEVELOPMENT.md) | [Changelog](CHANGELOG.md)
 
-> **Experimental preview:** Audio processing tests pass, but real-world call mixing, device switching and long-term stability still need validation. This is not a notarized production release.
+> **Version 1.0:** A cleaner interface with animated panel opening and sideways settings navigation. FaceTime volume reduction and mute have been confirmed by the user on their Mac. Device switching, other hardware and long-term call behavior still have the limitations described below.
 
 ## Features
 
 - Adjust or mute individual audio applications independently (0-100%).
-- See active apps in a compact, rounded menu-bar panel with adjustable transparency.
+- See apps in a compact, rounded menu-bar panel with adjustable transparency.
+- Open the panel with a soft animation from the menu-bar icon; move smoothly between the mixer and Settings.
+- Choose whether to animate the interface and whether to hide idle apps. macOS Reduce Motion is respected.
 - Keep system audio processes organized in a separate expandable **System** panel.
 - Identify normal applications automatically, including FaceTime when active.
 - Remember individual volume and mute settings, and optionally launch at login.
@@ -31,7 +33,7 @@ The installer opens a small window with custom artwork, the app icon on the left
 
 A ZIP is also provided. Extract it and move the application to Applications. SHA-256 checksums are available with each release.
 
-**Signing:** Preview builds are ad-hoc signed, not Developer ID signed or Apple-notarized. macOS may prevent a downloaded build from launching. For development, build locally from source. Do not disable system security protections. A notarized Developer ID build is needed for normal distribution. Permissions are controlled by macOS, and new ad-hoc builds can trigger another prompt.
+**Signing:** These builds are ad-hoc signed, not Developer ID signed or Apple-notarized. macOS may prevent a downloaded build from launching. For development, build locally from source. Do not disable system security protections. A notarized Developer ID build is needed for normal distribution. Permissions are controlled by macOS, and new ad-hoc builds can trigger another prompt.
 
 ## Privacy and audio behavior
 
@@ -65,7 +67,7 @@ The `dist/` folder contains the app, ZIP, DMG and `SHA256SUMS.txt`. An optional 
 - **SwiftUI + AppKit:** native menu-bar panel, sliders, UI and settings.
 - **Core Audio:** process taps and a private aggregate device for volume attenuation.
 - **Objective-C/C:** real-time PCM processing, bounded gain and short smooth transitions; no locks or allocations in the render callback.
-- **UserDefaults:** volume, mute and transparency preferences.
+- **UserDefaults:** volume, mute, transparency, animation and app-visibility preferences.
 
 The project's internal Swift package is named `Hlasitost` for compatibility. The product and visible UI are **Volume Mixer**, with **Volume** in the menu itself.
 

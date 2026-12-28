@@ -38,8 +38,28 @@ import AudioBridge
 // A genuinely transparent window around the SwiftUI glass. NSPopover paints
 // its own rectangular chrome behind rounded SwiftUI content.
 @MainActor final class MixerPanel: NSPanel {
+    var onEscape: (() -> Void)?
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+    override func cancelOperation(_ sender: Any?) { onEscape?() }
+}
+
+@MainActor final class PanelPresentation: ObservableObject {
+    @Published var visible = false
+    @Published var anchor = UnitPoint(x: 0.5, y: 0)
+}
+
+struct PresentedMixer: View {
+    @ObservedObject var model: MixerModel
+    @ObservedObject var presentation: PanelPresentation
+    var onSizeChange: (CGSize) -> Void
+
+    var body: some View {
+        MixerView(model: model, onSizeChange: onSizeChange)
+            .scaleEffect(presentation.visible ? 1 : 0.84, anchor: presentation.anchor)
+            .offset(y: presentation.visible ? 0 : -6)
+            .opacity(presentation.visible ? 1 : 0)
+    }
 }
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
@@ -48,6 +68,12 @@ import AudioBridge
     private var model: MixerModel!
     private var preferredSize = NSSize(width: 270, height: 230)
     private var outsideMonitor: Any?
+    private let presentation = PanelPresentation()
+    private var wantsVisible = false
+    private var closeTask: Task<Void, Never>?
+    private var shouldAnimate: Bool {
+        model.animationsEnabled && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -74,7 +100,8 @@ import AudioBridge
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient, .ignoresCycle]
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.delegate = self
-        let controller = NSHostingController(rootView: MixerView(model: model, onSizeChange: { [weak self] size in
+        panel.onEscape = { [weak self] in self?.hide() }
+        let controller = NSHostingController(rootView: PresentedMixer(model: model, presentation: presentation, onSizeChange: { [weak self] size in
             self?.resize(to: size)
         }))
         controller.sizingOptions = []
@@ -103,19 +130,42 @@ import AudioBridge
         let newSize = NSSize(width: ceil(size.width), height: ceil(size.height))
         guard abs(newSize.height - preferredSize.height) > 0.5 || abs(newSize.width - preferredSize.width) > 0.5 else { return }
         preferredSize = newSize
-        if let frame = anchoredFrame(size: preferredSize) { panel.setFrame(frame, display: panel.isVisible) }
+        if let frame = anchoredFrame(size: preferredSize) {
+            panel.setFrame(frame, display: panel.isVisible)
+            updatePresentationAnchor(frame: frame)
+        }
         panel.invalidateShadow()
     }
 
     @objc private func toggle() {
-        if panel.isVisible { hide() } else { show() }
+        if wantsVisible { hide() } else { show() }
+    }
+
+    private func updatePresentationAnchor(frame: NSRect) {
+        if let button = item.button, let window = button.window {
+            let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
+            presentation.anchor = UnitPoint(x: min(1, max(0, (icon.midX - frame.minX) / frame.width)), y: 0)
+        }
     }
 
     private func show() {
-        guard let frame = anchoredFrame(size: preferredSize) else { return }
+        closeTask?.cancel()
+        closeTask = nil
         model.refresh()
+        guard let frame = anchoredFrame(size: preferredSize) else { return }
+        let wasVisible = panel.isVisible
+        wantsVisible = true
+        updatePresentationAnchor(frame: frame)
         panel.setFrame(frame, display: true)
+        if !wasVisible { presentation.visible = false }
         panel.makeKeyAndOrderFront(nil)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.wantsVisible else { return }
+            withAnimation(self.shouldAnimate ? .spring(response: 0.29, dampingFraction: 0.86) : nil) {
+                self.presentation.visible = true
+            }
+        }
         if outsideMonitor == nil {
             outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
                 DispatchQueue.main.async { self?.hide() }
@@ -123,9 +173,20 @@ import AudioBridge
         }
     }
 
-    private func hide() {
+    private func hide(immediately: Bool = false) {
+        guard wantsVisible || immediately else { return }
+        wantsVisible = false
+        closeTask?.cancel()
         if let monitor = outsideMonitor { NSEvent.removeMonitor(monitor); outsideMonitor = nil }
-        panel?.orderOut(nil)
+        let animated = !immediately && shouldAnimate
+        withAnimation(animated ? .easeIn(duration: 0.14) : nil) { presentation.visible = false }
+        if animated {
+            closeTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                guard !Task.isCancelled, let self, !self.wantsVisible else { return }
+                self.panel.orderOut(nil)
+            }
+        } else { panel?.orderOut(nil) }
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -136,5 +197,5 @@ import AudioBridge
         show()
         return true
     }
-    func applicationWillTerminate(_ notification: Notification) { hide(); model?.shutdown() }
+    func applicationWillTerminate(_ notification: Notification) { hide(immediately: true); model?.shutdown() }
 }
