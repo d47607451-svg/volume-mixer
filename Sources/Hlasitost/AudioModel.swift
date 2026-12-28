@@ -138,7 +138,9 @@ struct AudioApp: Identifiable {
         if newOutput != output {
             stopAll(); output = newOutput; errors.removeAll()
         }
-        outputName = HAL.string(output, kAudioObjectPropertyName) ?? "No audio output"
+        let currentOutputName = HAL.string(output, kAudioObjectPropertyName) ?? "No audio output"
+        if outputName != currentOutputName { outputName = currentOutputName }
+        let previousApps = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) })
         var grouped: [String: AudioApp] = [:]
         // A shared calling service is labelled FaceTime only while the
         // actual FaceTime app is running. Keep stable keys for other daemons.
@@ -188,10 +190,18 @@ struct AudioApp: Identifiable {
                 executable: executablePath, appOwner: appOwner, regular: running?.activationPolicy == .regular)
             let displayName = showAsFaceTime ? "FaceTime" : (isSystem ? ProcessIdentity.friendlySystemName(
                 bundle: bundle, name: name, executable: executablePath) : name)
-            let displayIcon = showAsFaceTime ? (faceTimeURL.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? faceTimeRunning?.icon)
-                : (isSystem ? NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: displayName)
-                           : (url.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? running?.icon))
             if grouped[key] == nil {
+                // App icons are expensive to resolve and usually unchanged.
+                let previous = previousApps[key]
+                let displayIcon: NSImage?
+                if let previous, previous.name == displayName, previous.isSystem == isSystem,
+                   let icon = previous.icon {
+                    displayIcon = icon
+                } else {
+                    displayIcon = showAsFaceTime ? (faceTimeURL.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? faceTimeRunning?.icon)
+                        : (isSystem ? NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: displayName)
+                                   : (url.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? running?.icon))
+                }
                 grouped[key] = AudioApp(id: key, name: displayName, icon: displayIcon, processes: [], active: false, isSystem: isSystem)
             }
             grouped[key]?.processes.append(process)
@@ -199,15 +209,31 @@ struct AudioApp: Identifiable {
             grouped[key]?.active = wasActive || active
         }
         for id in Array(routes.keys) where grouped[id] == nil { removeRoute(id); errors[id] = nil }
-        apps = grouped.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        for app in apps where app.active {
+        let updatedApps = grouped.values.map { app -> AudioApp in
+            var result = app
+            result.processes.sort()
+            return result
+        }.sorted {
+            let comparison = $0.name.localizedCaseInsensitiveCompare($1.name)
+            return comparison == .orderedSame ? $0.id < $1.id : comparison == .orderedAscending
+        }
+        // Avoid publishing an identical list on each poll: SwiftUI otherwise
+        // rebuilds the glass/rows while the menu is opening or being animated.
+        if apps.count != updatedApps.count || !zip(apps, updatedApps).allSatisfy({ old, new in
+            old.id == new.id && old.name == new.name && old.active == new.active
+                && old.isSystem == new.isSystem && old.processes == new.processes
+                && (old.icon != nil) == (new.icon != nil)
+        }) {
+            apps = updatedApps
+        }
+        for app in updatedApps where app.active {
             if let route = routes[app.id], let started = routeStarted[app.id], Date().timeIntervalSince(started) > 5,
                HMRouteCallbacks(route) == 0 || HMRouteFailures(route) > 20 {
                 removeRoute(app.id)
                 errors[app.id] = "Audio processing could not start. Original playback was restored. Check the system audio permission."
             }
         }
-        for app in apps { if errors[app.id] == nil { apply(app) } }
+        for app in updatedApps { if errors[app.id] == nil { apply(app) } }
     }
     private func apply(_ app: AudioApp) {
         guard !preview, !initialPermissionPending else { return }
@@ -263,7 +289,10 @@ struct AudioApp: Identifiable {
         }
     }
     func retry() { errors.removeAll(); refresh() }
-    func refreshLogin() { launchAtLogin = SMAppService.mainApp.status == .enabled }
+    func refreshLogin() {
+        let enabled = SMAppService.mainApp.status == .enabled
+        if launchAtLogin != enabled { launchAtLogin = enabled }
+    }
     func setLogin(_ enabled: Bool) {
         do {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }

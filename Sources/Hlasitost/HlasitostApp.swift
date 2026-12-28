@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import QuartzCore
 import CoreAudio
 import AudioBridge
 
@@ -44,31 +45,14 @@ import AudioBridge
     override func cancelOperation(_ sender: Any?) { onEscape?() }
 }
 
-@MainActor final class PanelPresentation: ObservableObject {
-    @Published var visible = false
-    @Published var anchor = UnitPoint(x: 0.5, y: 0)
-}
-
-struct PresentedMixer: View {
-    @ObservedObject var model: MixerModel
-    @ObservedObject var presentation: PanelPresentation
-    var onSizeChange: (CGSize) -> Void
-
-    var body: some View {
-        MixerView(model: model, onSizeChange: onSizeChange)
-            .scaleEffect(presentation.visible ? 1 : 0.84, anchor: presentation.anchor)
-            .offset(y: presentation.visible ? 0 : -6)
-            .opacity(presentation.visible ? 1 : 0)
-    }
-}
-
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var item: NSStatusItem!
     private var panel: MixerPanel!
     private var model: MixerModel!
     private var preferredSize = NSSize(width: 270, height: 230)
     private var outsideMonitor: Any?
-    private let presentation = PanelPresentation()
+    private var resizeQueued = false
+    private var pendingSize: NSSize?
     private var wantsVisible = false
     private var closeTask: Task<Void, Never>?
     private var shouldAnimate: Bool {
@@ -101,7 +85,7 @@ struct PresentedMixer: View {
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.delegate = self
         panel.onEscape = { [weak self] in self?.hide() }
-        let controller = NSHostingController(rootView: PresentedMixer(model: model, presentation: presentation, onSizeChange: { [weak self] size in
+        let controller = NSHostingController(rootView: MixerView(model: model, onSizeChange: { [weak self] size in
             self?.resize(to: size)
         }))
         controller.sizingOptions = []
@@ -127,45 +111,54 @@ struct PresentedMixer: View {
 
     private func resize(to size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
-        let newSize = NSSize(width: ceil(size.width), height: ceil(size.height))
-        guard abs(newSize.height - preferredSize.height) > 0.5 || abs(newSize.width - preferredSize.width) > 0.5 else { return }
-        preferredSize = newSize
-        if let frame = anchoredFrame(size: preferredSize) {
-            panel.setFrame(frame, display: panel.isVisible)
-            updatePresentationAnchor(frame: frame)
+        pendingSize = NSSize(width: ceil(size.width), height: ceil(size.height))
+        guard !resizeQueued else { return }
+        resizeQueued = true
+        // Coalesce layout notifications instead of resizing the native window
+        // repeatedly during a SwiftUI update.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.resizeQueued = false
+            guard let newSize = self.pendingSize else { return }
+            self.pendingSize = nil
+            guard abs(newSize.height - self.preferredSize.height) > 0.5
+                    || abs(newSize.width - self.preferredSize.width) > 0.5 else { return }
+            self.preferredSize = newSize
+            if let frame = self.anchoredFrame(size: newSize) {
+                self.panel.setFrame(frame, display: self.panel.isVisible, animate: false)
+            }
         }
-        panel.invalidateShadow()
     }
 
     @objc private func toggle() {
         if wantsVisible { hide() } else { show() }
     }
 
-    private func updatePresentationAnchor(frame: NSRect) {
-        if let button = item.button, let window = button.window {
-            let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
-            presentation.anchor = UnitPoint(x: min(1, max(0, (icon.midX - frame.minX) / frame.width)), y: 0)
+    private func setPanelOpacity(_ opacity: CGFloat, duration: TimeInterval) {
+        if duration == 0 {
+            panel.alphaValue = opacity
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            panel.animator().alphaValue = opacity
         }
     }
 
     private func show() {
         closeTask?.cancel()
         closeTask = nil
-        model.refresh()
+        // The model already refreshes at launch and every 1.5 seconds.
+        // Never block the opening animation on synchronous CoreAudio discovery.
         guard let frame = anchoredFrame(size: preferredSize) else { return }
         let wasVisible = panel.isVisible
         wantsVisible = true
-        updatePresentationAnchor(frame: frame)
-        panel.setFrame(frame, display: true)
-        if !wasVisible { presentation.visible = false }
+        panel.setFrame(frame, display: false, animate: false)
+        if !wasVisible { panel.alphaValue = shouldAnimate ? 0 : 1 }
         panel.makeKeyAndOrderFront(nil)
-        panel.contentView?.layoutSubtreeIfNeeded()
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.wantsVisible else { return }
-            withAnimation(self.shouldAnimate ? .spring(response: 0.29, dampingFraction: 0.86) : nil) {
-                self.presentation.visible = true
-            }
-        }
+        // Animate window opacity, not the live glass and every child view.
+        setPanelOpacity(1, duration: shouldAnimate ? 0.18 : 0)
         if outsideMonitor == nil {
             outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
                 DispatchQueue.main.async { self?.hide() }
@@ -179,10 +172,10 @@ struct PresentedMixer: View {
         closeTask?.cancel()
         if let monitor = outsideMonitor { NSEvent.removeMonitor(monitor); outsideMonitor = nil }
         let animated = !immediately && shouldAnimate
-        withAnimation(animated ? .easeIn(duration: 0.14) : nil) { presentation.visible = false }
+        setPanelOpacity(0, duration: animated ? 0.12 : 0)
         if animated {
             closeTask = Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: 150_000_000)
+                try? await Task.sleep(nanoseconds: 140_000_000)
                 guard !Task.isCancelled, let self, !self.wantsVisible else { return }
                 self.panel.orderOut(nil)
             }

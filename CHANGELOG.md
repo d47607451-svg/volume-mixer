@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 — local candidate (2026-12-29)
+
+- Replace glass scaling and shifting page geometry with composited window fade and lightweight content transitions.
+- Coalesce panel resizing and keep synchronous audio discovery out of the open action.
+- Cache unchanged app icons and only publish changed process lists, preserving audio routing and settings.
+
 ## 1.0.0 (2026-12-29)
 
 - Soft spring opening from the menu-bar icon, with a matching closing animation and safe rapid reopening.

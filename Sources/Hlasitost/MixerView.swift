@@ -91,12 +91,18 @@ struct MixerView: View {
     var onSizeChange: (CGSize) -> Void = { _ in }
     @State var settings = false
     @State private var showSystem = false
+    @State private var systemVisible = false
+    @State private var pageVisible = true
+    @State private var pageGeneration = 0
+    @State private var systemGeneration = 0
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             mainCard
             if showSystem && !settings {
-                systemCard.transition(.move(edge: .leading).combined(with: .opacity))
+                systemCard
+                    .opacity(systemVisible ? 1 : 0)
+                    .allowsHitTesting(systemVisible)
             }
         }
         .fixedSize(horizontal: true, vertical: true)
@@ -116,22 +122,16 @@ struct MixerView: View {
                 Text(settings ? "Settings" : "Volume").font(.system(size: 19, weight: .semibold))
                 Spacer()
                 if !settings {
-                    Button { model.refreshLogin(); changePage() } label: { Image(systemName: "gearshape").font(.system(size: 16)) }
+                    Button { changePage() } label: { Image(systemName: "gearshape").font(.system(size: 16)) }
                         .buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
                 }
             }.padding(.bottom, 11)
             Divider().overlay(.white.opacity(0.08))
-            ZStack(alignment: .top) {
-                if settings {
-                    settingsPage.transition(.asymmetric(
-                        insertion: .move(edge: .trailing).combined(with: .opacity),
-                        removal: .move(edge: .trailing).combined(with: .opacity)))
-                } else {
-                    mixerPage.transition(.asymmetric(
-                        insertion: .move(edge: .leading).combined(with: .opacity),
-                        removal: .move(edge: .leading).combined(with: .opacity)))
-                }
+            Group {
+                if settings { settingsPage } else { mixerPage }
             }
+            .opacity(pageVisible ? 1 : 0)
+            .offset(y: pageVisible ? 0 : 3)
             .clipped()
         }
         .padding(15)
@@ -146,7 +146,7 @@ struct MixerView: View {
                 Image(systemName: "gearshape.2.fill").font(.system(size: 17))
                 Text("System").font(.system(size: 19, weight: .semibold))
                 Spacer()
-                Button { animate { showSystem = false } } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 16)) }
+                Button { setSystem(open: false) } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 16)) }
                     .buttonStyle(.plain).accessibilityLabel("Close System")
             }.padding(.bottom, 11)
             Divider()
@@ -164,14 +164,57 @@ struct MixerView: View {
         .modifier(GlassSurface(transparency: model.transparency))
     }
 
-    private func animate(_ changes: () -> Void) {
-        withAnimation(reduceMotion || !model.animationsEnabled ? nil : .spring(response: 0.3, dampingFraction: 0.9), changes)
+    private var motionEnabled: Bool { model.animationsEnabled && !reduceMotion }
+
+    private func withoutMotion(_ changes: () -> Void) {
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction, changes)
     }
 
     private func changePage() {
-        animate {
+        pageGeneration += 1
+        let generation = pageGeneration
+        systemGeneration += 1
+        let animated = motionEnabled
+        // Size the destination immediately; only animate its pixels after
+        // layout. This avoids an animated NSPanel frame fighting SwiftUI.
+        withoutMotion {
             showSystem = false
+            systemVisible = false
             settings.toggle()
+            pageVisible = !animated
+        }
+        DispatchQueue.main.async {
+            guard generation == pageGeneration else { return }
+            withAnimation(animated ? .easeOut(duration: 0.16) : nil) {
+                pageVisible = true
+            }
+            if settings { model.refreshLogin() }
+        }
+    }
+
+    private func setSystem(open: Bool) {
+        systemGeneration += 1
+        let generation = systemGeneration
+        let animated = motionEnabled
+        if open {
+            withoutMotion {
+                showSystem = true
+                systemVisible = !animated
+            }
+            DispatchQueue.main.async {
+                guard generation == systemGeneration else { return }
+                withAnimation(animated ? .easeOut(duration: 0.16) : nil) { systemVisible = true }
+            }
+        } else if animated {
+            withAnimation(.easeIn(duration: 0.11)) { systemVisible = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                guard generation == systemGeneration else { return }
+                withoutMotion { showSystem = false }
+            }
+        } else {
+            withoutMotion { systemVisible = false; showSystem = false }
         }
     }
 
@@ -199,7 +242,7 @@ struct MixerView: View {
             }
             Divider().overlay(.white.opacity(0.08))
             Button {
-                animate { showSystem.toggle() }
+                setSystem(open: !systemVisible)
             } label: {
                 HStack(spacing: 9) {
                     Image(systemName: "gearshape.2.fill").font(.system(size: 16))
@@ -208,7 +251,7 @@ struct MixerView: View {
                     Text("System").font(.system(size: 13, weight: .semibold))
                     Spacer()
                     Text("\(model.systemApps.count)").font(.system(size: 12)).foregroundStyle(.secondary)
-                    Image(systemName: showSystem ? "chevron.left" : "chevron.right").font(.system(size: 12, weight: .semibold))
+                    Image(systemName: systemVisible ? "chevron.left" : "chevron.right").font(.system(size: 12, weight: .semibold))
                 }
                 .contentShape(Rectangle())
                 .padding(.vertical, 7)
