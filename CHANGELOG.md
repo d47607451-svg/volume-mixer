@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.6 — preview (2026-12-29)
+
+- Find an app with the compact search field; each fresh opening clears the search.
+- Recognize active audio with an optional playing indicator.
+- Right-click an app for 25%, 50%, 75%, and 100% presets or mute.
+- Restore all saved app volumes with a deliberate confirmation in Settings.
+- Redesign the installer artwork and add model-level regression tests.
+
 ## 1.0.5 — local candidate (2026-12-29)
 
 - Remove the decorative icon from the System side-panel heading.

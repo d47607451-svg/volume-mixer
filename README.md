@@ -1,16 +1,32 @@
-# Volume Mixer for macOS
+<div align="center">
+  <img src="assets/AppIcon.png" alt="Volume Mixer icon" width="116">
+  <h1>Volume Mixer</h1>
+  <p><strong>Every app. Its own volume.</strong></p>
+  <p>A compact native macOS menu-bar mixer for music, calls, games and everything in between.</p>
+  <p>
+    <a href="https://github.com/d47607451-svg/volume-mixer/releases"><strong>Download for Mac</strong></a>
+    &nbsp;·&nbsp;
+    <a href="CHANGELOG.md">What's new</a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/d47607451-svg/volume-mixer/issues">Report an issue</a>
+  </p>
+  <img alt="macOS 15+" src="https://img.shields.io/badge/macOS-15%2B-263C56">
+  <img alt="Apple silicon" src="https://img.shields.io/badge/Apple%20silicon-arm64-263C56">
+  <img alt="Swift" src="https://img.shields.io/badge/Swift-native-F46A4E">
+  <img alt="Preview" src="https://img.shields.io/badge/Status-preview-F2C780">
+</div>
 
-<img src="assets/AppIcon.png" alt="Volume Mixer icon" width="128">
+---
 
-**A small, native menu-bar mixer for individual app volumes on macOS.** Turn down a game while keeping your call or music audible. No subscription, account or cloud processing required.
+Turn down a game while keeping your call or music audible. No subscription, account or cloud processing required.
 
-[Download Volume Mixer 1.0](https://github.com/d47607451-svg/volume-mixer/releases) | [Development notes](docs/DEVELOPMENT.md) | [Changelog](CHANGELOG.md)
-
-> **Version 1.0:** A cleaner interface with animated panel opening and sideways settings navigation. FaceTime volume reduction and mute have been confirmed by the user on their Mac. Device switching, other hardware and long-term call behavior still have the limitations described below.
+> **Preview build:** FaceTime attenuation and mute have been confirmed by the author on their Mac. Other devices, protected audio and long-term call behavior still require testing. Downloads are ad-hoc signed, not Apple-notarized.
 
 ## Features
 
-- Adjust or mute individual audio applications independently (0-100%).
+- Adjust or mute individual audio applications independently (0–100%), with right-click presets for 25%, 50%, 75% and 100%.
+- Find apps using the compact search field and optionally show which apps are actively playing.
+- Restore saved app volumes through a confirmation in Settings.
 - See apps in a compact, rounded menu-bar panel with adjustable transparency.
 - Open the panel with a soft animation from the menu-bar icon; move smoothly between the mixer and Settings.
 - Choose whether to animate the interface, hide idle apps, or list playing apps first. macOS Reduce Motion is respected.
@@ -30,7 +46,9 @@
 3. Open Volume Mixer from Applications and select the speaker icon in the menu bar.
 4. Allow the macOS system audio permission when prompted. Play sound in an app and adjust its own slider.
 
-The installer opens a small window with custom artwork, the app icon on the left, a directional arrow and Applications on the right.
+The installer opens a compact, custom drag-and-drop window.
+
+<p align="center"><img src="assets/installer-preview.png" alt="Illustrated preview of the drag-and-drop installer, with Volume Mixer on the left and Applications on the right" width="480"></p>
 
 A ZIP is also provided. Extract it and move the application to Applications. SHA-256 checksums are available with each release.
 
@@ -68,9 +86,13 @@ The `dist/` folder contains the app, ZIP, DMG and `SHA256SUMS.txt`. An optional 
 - **SwiftUI + AppKit:** native menu-bar panel, sliders, UI and settings.
 - **Core Audio:** process taps and a private aggregate device for volume attenuation.
 - **Objective-C/C:** real-time PCM processing, bounded gain and short smooth transitions; no locks or allocations in the render callback.
-- **UserDefaults:** volume, mute, transparency, animation and app-visibility preferences.
+- **UserDefaults:** volume, mute, transparency, animation, sorting, startup and display preferences.
 
 The project's internal Swift package is named `Hlasitost` for compatibility. The product and visible UI are **Volume Mixer**, with **Volume** in the menu itself.
+
+## Contributing
+
+Found a bug or want to suggest a feature? Open an issue first and describe the desired behavior. Run `swift test` before proposing a change; please keep changes focused and avoid adding private account information.
 
 ## Reporting issues
 

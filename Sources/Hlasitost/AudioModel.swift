@@ -49,6 +49,14 @@ struct AudioApp: Identifiable {
         // Stable partition: preserve alphabetical order within each group.
         return visible.filter(\.active) + visible.filter { !$0.active }
     }
+    func matchingApps(_ values: [AudioApp], query: String) -> [AudioApp] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return values }
+        return values.filter { $0.name.localizedStandardContains(term) }
+    }
+    @Published var showPlayingIndicator: Bool {
+        didSet { if !preview { UserDefaults.standard.set(showPlayingIndicator, forKey: "showPlayingIndicator") } }
+    }
     @Published var playingAppsFirst: Bool {
         didSet { if !preview { UserDefaults.standard.set(playingAppsFirst, forKey: "playingAppsFirst") } }
     }
@@ -94,6 +102,7 @@ struct AudioApp: Identifiable {
         animationsEnabled = UserDefaults.standard.object(forKey: "animationsEnabled") as? Bool ?? true
         onlyPlayingApps = UserDefaults.standard.bool(forKey: "onlyPlayingApps")
         playingAppsFirst = UserDefaults.standard.bool(forKey: "playingAppsFirst")
+        showPlayingIndicator = UserDefaults.standard.object(forKey: "showPlayingIndicator") as? Bool ?? true
         showVolumePercentages = UserDefaults.standard.object(forKey: "showVolumePercentages") as? Bool ?? true
         showOutputDevice = UserDefaults.standard.object(forKey: "showOutputDevice") as? Bool ?? true
         openMixerAtLaunch = UserDefaults.standard.object(forKey: "openMixerAtLaunch") as? Bool ?? true
@@ -107,6 +116,7 @@ struct AudioApp: Identifiable {
             apps.append(AudioApp(id: "com.apple.systemsoundserverd", name: "System Sounds", icon: nil, processes: [], active: true, isSystem: true))
             apps.append(AudioApp(id: "com.apple.CoreSpeech", name: "Core Speech", icon: nil, processes: [], active: true, isSystem: true))
             volumes = [apps[0].id: 0.2, apps[1].id: 0.85, apps[2].id: 0.4]
+            muted = []
             return
         }
         initialPermissionPending = !UserDefaults.standard.bool(forKey: Self.permissionAttemptKey)
@@ -134,6 +144,15 @@ struct AudioApp: Identifiable {
         if muted.contains(id) { muted.remove(id) } else { muted.insert(id) }
         save(); errors[id] = nil
         if let app = apps.first(where: { $0.id == id }) { apply(app) }
+    }
+    var hasSavedMix: Bool { !muted.isEmpty || volumes.values.contains { $0 != 1 } }
+    func resetMix() {
+        // Explicit user action only; release routes before forgetting saved gain.
+        stopAll()
+        volumes.removeAll()
+        muted.removeAll()
+        errors.removeAll()
+        save()
     }
     private func save() {
         guard !preview else { return }

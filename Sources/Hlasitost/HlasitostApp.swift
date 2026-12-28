@@ -246,7 +246,10 @@ import AudioBridge
         guard let frame = anchoredFrame(size: preferredSize) else { return }
         let wasVisible = panel.isVisible
         // Every new opening starts with the Volume card only.
-        if !wantsVisible { closeSide(animated: false) }
+        if !wantsVisible {
+            closeSide(animated: false)
+            presentation.resetSearch()
+        }
         wantsVisible = true
         panel.setFrame(frame, display: false, animate: false)
         if !wasVisible { panel.alphaValue = shouldAnimate ? 0 : 1 }

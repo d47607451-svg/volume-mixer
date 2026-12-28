@@ -113,6 +113,9 @@ enum MixerSidePage: Equatable { case settings, system }
     @Published var sidePage: MixerSidePage?
     @Published var sideVisible = false
     @Published var sideHeight: CGFloat = 365
+    @Published var searchVisible = false
+    @Published var searchQuery = ""
+    func resetSearch() { searchVisible = false; searchQuery = "" }
 }
 
 struct MixerView: View {
@@ -123,6 +126,8 @@ struct MixerView: View {
     var onSystemRow: (CGFloat) -> Void = { _ in }
     var onToggleSide: (MixerSidePage?) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @FocusState private var searchFocused: Bool
+    @State private var confirmingReset = false
     static let sideWidth: CGFloat = 240
     static let sideHeaderCenter: CGFloat = 29
     private var sidePage: MixerSidePage? { presentation.sidePage }
@@ -148,6 +153,16 @@ struct MixerView: View {
             HStack(spacing: 8) {
                 Text("Volume").font(.system(size: 19, weight: .semibold))
                 Spacer()
+                Button {
+                    if presentation.searchVisible { presentation.resetSearch() }
+                    else { presentation.searchVisible = true; searchFocused = true }
+                } label: {
+                    Image(systemName: presentation.searchVisible ? "xmark.circle" : "magnifyingglass")
+                        .font(.system(size: 14))
+                        .foregroundStyle(presentation.searchVisible ? .white : .secondary)
+                }.buttonStyle(.plain)
+                    .help(presentation.searchVisible ? "Close Search" : "Search Apps")
+                    .accessibilityLabel(presentation.searchVisible ? "Close Search" : "Search Apps")
                 Button { onToggleSide(.settings) } label: {
                     Image(systemName: "gearshape").font(.system(size: 16))
                         .foregroundStyle(sidePage == .settings && sideVisible ? .white : .secondary)
@@ -155,6 +170,23 @@ struct MixerView: View {
                 .buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
             }.padding(.bottom, 11)
             Divider().overlay(.white.opacity(0.08))
+            if presentation.searchVisible {
+                HStack(spacing: 7) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Find an app", text: $presentation.searchQuery)
+                        .textFieldStyle(.plain).focused($searchFocused)
+                        .accessibilityLabel("Find an app")
+                    if !presentation.searchQuery.isEmpty {
+                        Button { presentation.searchQuery = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }.buttonStyle(.plain).accessibilityLabel("Clear search")
+                    }
+                }
+                .font(.system(size: 12))
+                .padding(8)
+                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
+                .padding(.top, 9)
+            }
             mixerPage
         }
         .padding(15)
@@ -219,15 +251,21 @@ struct MixerView: View {
         .frame(height: min(CGFloat(apps.count) * 62 + CGFloat(apps.filter { model.errors[$0.id] != nil }.count) * 62, 330))
     }
     private var mixerPage: some View {
-        VStack(spacing: 0) {
+        let filtered = model.matchingApps(model.regularApps, query: presentation.searchQuery)
+        return VStack(spacing: 0) {
             if model.regularApps.isEmpty {
                 VStack(spacing: 12) {
                     Image(systemName: "waveform").font(.system(size: 32)).foregroundStyle(.secondary)
                     Text("Nothing playing yet").font(.headline)
                     Text("Play audio in an app.\nAdjust its volume here.").font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity).padding(.vertical, 19)
+            } else if filtered.isEmpty {
+                VStack(spacing: 5) {
+                    Text("No matching apps").font(.system(size: 13, weight: .medium))
+                    Text("Try a different search.").font(.system(size: 11)).foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity).padding(.vertical, 16)
             } else {
-                appList(model.regularApps)
+                appList(filtered)
             }
             Divider().overlay(.white.opacity(0.08))
             Button {
@@ -276,6 +314,11 @@ struct MixerView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(app.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                        if model.showPlayingIndicator && app.active {
+                            Circle().fill(Color(red: 0.40, green: 0.83, blue: 0.69))
+                                .frame(width: 5, height: 5)
+                                .help("Playing audio").accessibilityLabel("Playing audio")
+                        }
                         Spacer(minLength: 4)
                         if model.showVolumePercentages {
                             Text("\(Int((model.muted.contains(app.id) ? 0 : model.volume(app.id)) * 100)) %")
@@ -296,6 +339,13 @@ struct MixerView: View {
                 Button("Retry") { model.retry() }.font(.system(size: 11)).buttonStyle(.plain)
             }
         }.padding(.vertical, 8)
+            .contextMenu {
+                Button(model.muted.contains(app.id) ? "Unmute" : "Mute") { model.toggleMute(app.id) }
+                Divider()
+                ForEach([25, 50, 75, 100], id: \.self) { percent in
+                    Button("Set to \(percent)%") { model.setVolume(app.id, Double(percent) / 100) }
+                }
+            }
     }
     private var settingsPage: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -313,6 +363,7 @@ struct MixerView: View {
             Divider().opacity(0.55)
             VStack(alignment: .leading, spacing: 10) {
                 sectionLabel("APPEARANCE")
+                settingToggle("Playing indicator", symbol: "waveform.circle", isOn: $model.showPlayingIndicator)
                 settingToggle("Volume percentages", symbol: "percent", isOn: $model.showVolumePercentages)
                 settingToggle("Show output device", symbol: "hifispeaker", isOn: $model.showOutputDevice)
                 settingToggle("Animations", symbol: "sparkles", isOn: $model.animationsEnabled)
@@ -342,6 +393,28 @@ struct MixerView: View {
             } label: {
                 Label("Audio access", systemImage: "lock.shield").font(.system(size: 12))
             }
+            Divider().opacity(0.55)
+            VStack(alignment: .leading, spacing: 8) {
+                sectionLabel("MIXER")
+                Text("Right-click an app for quick volume presets.").font(.system(size: 11)).foregroundStyle(.secondary)
+                if confirmingReset {
+                    Text("Restore all apps to full volume and unmute them?").font(.system(size: 11)).foregroundStyle(.orange)
+                    HStack {
+                        Button("Cancel") { confirmingReset = false }.buttonStyle(.plain)
+                        Spacer()
+                        Button("Restore", role: .destructive) {
+                            model.resetMix()
+                            confirmingReset = false
+                        }.buttonStyle(.plain).foregroundStyle(.red)
+                    }.font(.system(size: 11))
+                } else {
+                    Button { confirmingReset = true } label: {
+                        Label("Reset all app volumes", systemImage: "arrow.counterclockwise")
+                            .font(.system(size: 12))
+                    }.buttonStyle(.plain).disabled(!model.hasSavedMix)
+                }
+            }
+            .onChange(of: sideVisible) { _, visible in if !visible { confirmingReset = false } }
             Divider().opacity(0.55)
             HStack {
                 Text("Volume Mixer \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0")")
