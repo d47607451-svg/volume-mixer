@@ -338,7 +338,9 @@ struct MixerView: View {
                 Text("Volume Mixer \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0")")
                     .foregroundStyle(.tertiary)
                 Spacer()
-                Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain).foregroundStyle(.secondary)
+                Button("Quit", role: .destructive) { NSApplication.shared.terminate(nil) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color(red: 1.0, green: 0.48, blue: 0.50))
             }.font(.system(size: 10))
         }.padding(.top, 14)
     }

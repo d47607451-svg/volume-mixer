@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 — local candidate (2026-12-29)
+
+- Give the Quit button a subtle red destructive-action color.
+
 ## 1.0.3 — local candidate (2026-12-29)
 
 - Start each menu-bar opening with Volume only, resetting any subpanel.
