@@ -13,7 +13,8 @@
 - Adjust or mute individual audio applications independently (0-100%).
 - See apps in a compact, rounded menu-bar panel with adjustable transparency.
 - Open the panel with a soft animation from the menu-bar icon; move smoothly between the mixer and Settings.
-- Choose whether to animate the interface and whether to hide idle apps. macOS Reduce Motion is respected.
+- Choose whether to animate the interface, hide idle apps, or list playing apps first. macOS Reduce Motion is respected.
+- Choose whether the mixer opens at launch, and whether to show volume percentages and the output device label.
 - Keep system audio processes organized in a separate expandable **System** panel.
 - Identify normal applications automatically, including FaceTime when active.
 - Remember individual volume and mute settings, and optionally launch at login.

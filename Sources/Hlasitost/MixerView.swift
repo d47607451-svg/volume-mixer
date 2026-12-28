@@ -168,7 +168,7 @@ struct MixerView: View {
         // Reveal a rounded mask and transform only the lightweight contents.
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(systemName: page == .settings ? "gearshape" : "gearshape.2.fill").font(.system(size: 17))
+                if page == .settings { Image(systemName: "gearshape").font(.system(size: 17)) }
                 Text(page == .settings ? "Settings" : "System").font(.system(size: 19, weight: .semibold))
                 Spacer()
                 Button { onToggleSide(nil) } label: {
@@ -257,11 +257,13 @@ struct MixerView: View {
                 Button("Open permissions") { model.openAudioPermissionSettings() }
                     .font(.system(size: 11)).buttonStyle(.plain)
             }
-            HStack(spacing: 5) {
-                Image(systemName: "hifispeaker.fill")
-                Text(model.outputName).lineLimit(1)
-                Spacer()
-            }.font(.system(size: 11)).foregroundStyle(.tertiary).padding(.top, 8)
+            if model.showOutputDevice {
+                HStack(spacing: 5) {
+                    Image(systemName: "hifispeaker.fill")
+                    Text(model.outputName).lineLimit(1)
+                    Spacer()
+                }.font(.system(size: 11)).foregroundStyle(.tertiary).padding(.top, 8)
+            }
         }
     }
     private func appRow(_ app: AudioApp) -> some View {
@@ -275,8 +277,10 @@ struct MixerView: View {
                     HStack {
                         Text(app.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
                         Spacer(minLength: 4)
-                        Text("\(Int((model.muted.contains(app.id) ? 0 : model.volume(app.id)) * 100)) %")
-                            .font(.system(size: 12, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(.secondary)
+                        if model.showVolumePercentages {
+                            Text("\(Int((model.muted.contains(app.id) ? 0 : model.volume(app.id)) * 100)) %")
+                                .font(.system(size: 12, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(.secondary)
+                        }
                     }
                     GlassSlider(value: Binding(get: { model.muted.contains(app.id) ? 0 : model.volume(app.id) }, set: { model.setVolume(app.id, $0) }), label: "Volume for \(app.name)")
                 }
@@ -299,13 +303,18 @@ struct MixerView: View {
                 sectionLabel("GENERAL")
                 settingToggle("Launch at login", symbol: "power", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLogin($0) }))
                 if let message = model.loginMessage { Text(message).font(.caption).foregroundStyle(.orange) }
+                settingToggle("Open mixer at launch", symbol: "rectangle.topthird.inset.filled", isOn: $model.openMixerAtLaunch)
                 settingToggle("Only playing apps", symbol: "waveform", isOn: $model.onlyPlayingApps)
                 Text("Hide idle apps. Saved volumes stay the same.")
                     .font(.system(size: 10)).foregroundStyle(.secondary)
+                settingToggle("Playing apps first", symbol: "arrow.up.arrow.down", isOn: $model.playingAppsFirst)
+                    .disabled(model.onlyPlayingApps)
             }
             Divider().opacity(0.55)
             VStack(alignment: .leading, spacing: 10) {
                 sectionLabel("APPEARANCE")
+                settingToggle("Volume percentages", symbol: "percent", isOn: $model.showVolumePercentages)
+                settingToggle("Show output device", symbol: "hifispeaker", isOn: $model.showOutputDevice)
                 settingToggle("Animations", symbol: "sparkles", isOn: $model.animationsEnabled)
                 if reduceMotion {
                     Text("Reduce Motion is enabled in macOS.")

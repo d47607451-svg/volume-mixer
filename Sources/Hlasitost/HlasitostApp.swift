@@ -92,7 +92,7 @@ import AudioBridge
         sideController.sizingOptions = []
         sidePanel.contentViewController = sideController
         DispatchQueue.main.async {
-            self.show()
+            if preview || self.model.openMixerAtLaunch { self.show() }
             self.model.requestAudioPermissionOnFirstLaunch()
         }
         if !preview && !UserDefaults.standard.bool(forKey: "loginConfigured") {

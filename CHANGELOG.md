@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 — local candidate (2026-12-29)
+
+- Remove the decorative icon from the System side-panel heading.
+- Add persistent settings for launching with the mixer open, playing apps first, visible percentages, and the output device label.
+- Keep preview login controls isolated from the real login registration.
+
 ## 1.0.4 — local candidate (2026-12-29)
 
 - Give the Quit button a subtle red destructive-action color.

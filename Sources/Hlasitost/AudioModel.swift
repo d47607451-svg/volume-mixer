@@ -41,8 +41,26 @@ struct AudioApp: Identifiable {
 
 @MainActor final class MixerModel: ObservableObject {
     @Published var apps: [AudioApp] = []
-    var regularApps: [AudioApp] { apps.filter { !$0.isSystem && (!onlyPlayingApps || $0.active || errors[$0.id] != nil) } }
-    var systemApps: [AudioApp] { apps.filter { $0.isSystem && (!onlyPlayingApps || $0.active || errors[$0.id] != nil) } }
+    var regularApps: [AudioApp] { visibleApps(system: false) }
+    var systemApps: [AudioApp] { visibleApps(system: true) }
+    private func visibleApps(system: Bool) -> [AudioApp] {
+        let visible = apps.filter { $0.isSystem == system && (!onlyPlayingApps || $0.active || errors[$0.id] != nil) }
+        guard playingAppsFirst else { return visible }
+        // Stable partition: preserve alphabetical order within each group.
+        return visible.filter(\.active) + visible.filter { !$0.active }
+    }
+    @Published var playingAppsFirst: Bool {
+        didSet { if !preview { UserDefaults.standard.set(playingAppsFirst, forKey: "playingAppsFirst") } }
+    }
+    @Published var showVolumePercentages: Bool {
+        didSet { if !preview { UserDefaults.standard.set(showVolumePercentages, forKey: "showVolumePercentages") } }
+    }
+    @Published var showOutputDevice: Bool {
+        didSet { if !preview { UserDefaults.standard.set(showOutputDevice, forKey: "showOutputDevice") } }
+    }
+    @Published var openMixerAtLaunch: Bool {
+        didSet { if !preview { UserDefaults.standard.set(openMixerAtLaunch, forKey: "openMixerAtLaunch") } }
+    }
     @Published var animationsEnabled: Bool {
         didSet { if !preview { UserDefaults.standard.set(animationsEnabled, forKey: "animationsEnabled") } }
     }
@@ -75,6 +93,10 @@ struct AudioApp: Identifiable {
         self.preview = preview
         animationsEnabled = UserDefaults.standard.object(forKey: "animationsEnabled") as? Bool ?? true
         onlyPlayingApps = UserDefaults.standard.bool(forKey: "onlyPlayingApps")
+        playingAppsFirst = UserDefaults.standard.bool(forKey: "playingAppsFirst")
+        showVolumePercentages = UserDefaults.standard.object(forKey: "showVolumePercentages") as? Bool ?? true
+        showOutputDevice = UserDefaults.standard.object(forKey: "showOutputDevice") as? Bool ?? true
+        openMixerAtLaunch = UserDefaults.standard.object(forKey: "openMixerAtLaunch") as? Bool ?? true
         volumes = UserDefaults.standard.dictionary(forKey: "volumes") as? [String: Double] ?? [:]
         muted = Set(UserDefaults.standard.stringArray(forKey: "muted") ?? [])
         transparency = UserDefaults.standard.object(forKey: "transparency") as? Double ?? 0.55
@@ -290,10 +312,12 @@ struct AudioApp: Identifiable {
     }
     func retry() { errors.removeAll(); refresh() }
     func refreshLogin() {
+        guard !preview else { return }
         let enabled = SMAppService.mainApp.status == .enabled
         if launchAtLogin != enabled { launchAtLogin = enabled }
     }
     func setLogin(_ enabled: Bool) {
+        guard !preview else { launchAtLogin = enabled; return }
         do {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             refreshLogin()
