@@ -41,22 +41,6 @@ Turn down a game while keeping your call or music audible. No subscription, acco
 - Native Liquid Glass on macOS 26+; a blurred material fallback on macOS 15.
 - Audio is processed locally in memory. No microphone access, saved recordings or network requests.
 
-## Download and install
-
-**Requirements:** macOS 15 or newer, Apple Silicon (M1 or later) for the supplied builds. The first release is mainly intended for built-in speakers. Some USB/Bluetooth outputs or protected audio may not work. Intel builds are not currently verified.
-
-1. Visit [Releases](https://github.com/d47607451-svg/volume-mixer/releases) and download the latest `Volume-Mixer-*-macOS-arm64.dmg`.
-2. Open the DMG. Drag **Volume Mixer** on the left into **Applications** on the right.
-3. Open Volume Mixer from Applications and select the speaker icon in the menu bar.
-4. Allow the macOS system audio permission when prompted. Play sound in an app and adjust its own slider.
-
-The installer opens a compact, custom drag-and-drop window.
-
-<p align="center"><img src="assets/installer-preview.png" alt="Illustrated preview of the drag-and-drop installer, with Volume Mixer on the left and Applications on the right" width="480"></p>
-
-A ZIP is also provided. Extract it and move the application to Applications. SHA-256 checksums are available with each release.
-
-**Signing:** These builds are ad-hoc signed, not Developer ID signed or Apple-notarized. macOS may prevent a downloaded build from launching. For development, build locally from source. Do not disable system security protections. A notarized Developer ID build is needed for normal distribution. Permissions are controlled by macOS, and new ad-hoc builds can trigger another prompt.
 
 ## Privacy and audio behavior
 
