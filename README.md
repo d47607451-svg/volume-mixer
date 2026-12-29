@@ -4,7 +4,7 @@
   <p><strong>Every app. Its own volume.</strong></p>
   <p>A compact native macOS menu-bar mixer for music, calls, games and everything in between.</p>
   <p>
-    <a href="https://github.com/d47607451-svg/volume-mixer/releases/download/v1.0.7/Volume-Mixer-1.0.7-macOS-arm64.dmg"><strong>Download for Mac · 1.0.7 Preview</strong></a>
+    <a href="https://github.com/d47607451-svg/volume-mixer/releases/download/v1.0.8/Volume-Mixer-1.0.8-macOS-arm64.dmg"><strong>Download for Mac · 1.0.8 Preview</strong></a>
     &nbsp;·&nbsp;
     <a href="https://github.com/d47607451-svg/volume-mixer/releases">All releases</a>
     &nbsp;·&nbsp;
