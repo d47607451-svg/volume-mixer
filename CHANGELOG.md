@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7 — preview (2026-12-29)
+
+- Prevent a second mixer process from opening duplicate menu-bar items or audio routes.
+- Release the instance lock when the app exits, including after an unexpected termination.
+
 ## 1.0.6 — preview (2026-12-29)
 
 - Find an app with the compact search field; each fresh opening clears the search.

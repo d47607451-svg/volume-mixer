@@ -29,10 +29,27 @@ import AudioBridge
             print("PROBE: route destroyed")
             return
         }
+        // Check before creating any windows or audio routes.
+        let identifier = Bundle.main.bundleIdentifier ?? "io.github.d47607451-svg.hlasitost"
+        let instanceLock: InstanceLock?
+        switch InstanceLock.acquire(bundleIdentifier: identifier) {
+        case .alreadyRunning:
+            return
+        case .acquired(let lock):
+            instanceLock = lock
+        case .unavailable:
+            // If the filesystem is unavailable, still detect another registered app.
+            let pid = ProcessInfo.processInfo.processIdentifier
+            guard !NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+                .contains(where: { $0.processIdentifier != pid && !$0.isTerminated }) else { return }
+            instanceLock = nil
+        }
         let application = NSApplication.shared
         let delegate = AppDelegate()
         application.delegate = delegate
-        withExtendedLifetime(delegate) { application.run() }
+        withExtendedLifetime(instanceLock) {
+            withExtendedLifetime(delegate) { application.run() }
+        }
     }
 }
 
