@@ -10,7 +10,12 @@ import AudioBridge
             let output = HAL.output
             print("Output: \(output) \(HAL.string(output, kAudioObjectPropertyName) ?? "unknown")")
             for id in HAL.objects(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyProcessObjectList) {
-                print("Process: \(id) pid=\(HAL.scalar(id, kAudioProcessPropertyPID, pid_t(0))) output=\(HAL.scalar(id, kAudioProcessPropertyIsRunningOutput, UInt32(0))) bundle=\(HAL.string(id, kAudioProcessPropertyBundleID) ?? "unknown")")
+                let pid = HAL.scalar(id, kAudioProcessPropertyPID, pid_t(0))
+                let running = NSRunningApplication(processIdentifier: pid)
+                let bundle = HAL.processBundle(id, running: running) ?? "unknown"
+                let owner = HAL.webKitOwner(pid: pid, bundle: bundle, executable: running?.executableURL?.path)
+                let ownerDescription = owner.map { " owner=\($0.bundleIdentifier ?? "unknown") (\($0.localizedName ?? "unknown"))" } ?? ""
+                print("Process: \(id) pid=\(pid) output=\(HAL.scalar(id, kAudioProcessPropertyIsRunningOutput, UInt32(0))) bundle=\(bundle)\(ownerDescription)")
             }
             return
         }

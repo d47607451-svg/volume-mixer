@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.8 — preview (2026-12-29)
+
+- Group Safari WebKit audio helpers into Safari instead of System.
+- Identify standalone web apps independently; never merge unrelated WebKit audio into Safari.
+- Safely fall back to existing classification if macOS cannot establish ownership.
+
 ## 1.0.7 — preview (2026-12-29)
 
 - Prevent a second mixer process from opening duplicate menu-bar items or audio routes.

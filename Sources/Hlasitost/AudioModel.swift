@@ -27,6 +27,18 @@ enum HAL {
         guard AudioObjectGetPropertyData(object, &a, 0, nil, &size, &result) == noErr else { return [] }
         return result
     }
+    static func processBundle(_ process: AudioObjectID, running: NSRunningApplication?) -> String? {
+        if let identifier = string(process, kAudioProcessPropertyBundleID), !identifier.isEmpty { return identifier }
+        return running?.bundleIdentifier
+    }
+    static func webKitOwner(pid: pid_t, bundle: String, executable: String?) -> NSRunningApplication? {
+        guard ProcessIdentity.isWebKitHelper(bundle: bundle, executable: executable),
+              let ownerPID = ProcessIdentity.responsiblePID(for: pid),
+              let app = NSRunningApplication(processIdentifier: ownerPID), !app.isTerminated,
+              ProcessIdentity.canAdoptWebKitOwner(helperPID: pid, ownerPID: ownerPID,
+                  ownerBundle: app.bundleIdentifier, regular: app.activationPolicy == .regular) else { return nil }
+        return app
+    }
     static var output: AudioObjectID { scalar(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice, AudioObjectID(0)) }
 }
 
@@ -192,7 +204,7 @@ struct AudioApp: Identifiable {
             let pid = HAL.scalar(process, kAudioProcessPropertyPID, pid_t(0))
             guard pid > 0, pid != ProcessInfo.processInfo.processIdentifier else { continue }
             let running = NSRunningApplication(processIdentifier: pid)
-            let bundle = HAL.string(process, kAudioProcessPropertyBundleID) ?? running?.bundleIdentifier ?? "process.\(pid)"
+            let bundle = HAL.processBundle(process, running: running) ?? "process.\(pid)"
             let active = HAL.scalar(process, kAudioProcessPropertyIsRunningOutput, UInt32(0)) != 0
             // Some background services don't have an NSRunningApplication URL.
             var pathBuffer = [CChar](repeating: 0, count: 4096)
@@ -200,13 +212,14 @@ struct AudioApp: Identifiable {
                 proc_pidpath(pid, buf.baseAddress, UInt32(buf.count)) > 0 ? String(cString: buf.baseAddress!) : nil
             }
             // Embedded helpers should follow their containing user-facing app.
-            var url = running?.bundleURL
+            let webOwner = HAL.webKitOwner(pid: pid, bundle: bundle, executable: executablePath)
+            var url = webOwner?.bundleURL ?? running?.bundleURL
             if let path = url?.path ?? executablePath, let range = path.range(of: ".app/") {
                 url = URL(fileURLWithPath: String(path[..<range.lowerBound]) + ".app")
             }
             let owner = url.flatMap { Bundle(url: $0) }
-            let ownerKey = owner?.bundleIdentifier ?? bundle
-            let name = (owner?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+            let ownerKey = webOwner?.bundleIdentifier ?? owner?.bundleIdentifier ?? bundle
+            let name = webOwner?.localizedName ?? (owner?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
                 ?? (owner?.object(forInfoDictionaryKey: "CFBundleName") as? String)
                 ?? running?.localizedName ?? executablePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? bundle
             let isConferenceService = ProcessIdentity.leaf(name) == "avconferenced"
@@ -227,7 +240,7 @@ struct AudioApp: Identifiable {
                 }
             }
             let appOwner = url?.pathExtension == "app" && !(url?.path.hasPrefix("/System/Library/") ?? false)
-            let isSystem = !showAsFaceTime && ProcessIdentity.isSystem(bundle: bundle, name: name,
+            let isSystem = webOwner == nil && !showAsFaceTime && ProcessIdentity.isSystem(bundle: bundle, name: name,
                 executable: executablePath, appOwner: appOwner, regular: running?.activationPolicy == .regular)
             let displayName = showAsFaceTime ? "FaceTime" : (isSystem ? ProcessIdentity.friendlySystemName(
                 bundle: bundle, name: name, executable: executablePath) : name)
@@ -241,7 +254,7 @@ struct AudioApp: Identifiable {
                 } else {
                     displayIcon = showAsFaceTime ? (faceTimeURL.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? faceTimeRunning?.icon)
                         : (isSystem ? NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: displayName)
-                                   : (url.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? running?.icon))
+                                   : (webOwner?.icon ?? url.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? running?.icon))
                 }
                 grouped[key] = AudioApp(id: key, name: displayName, icon: displayIcon, processes: [], active: false, isSystem: isSystem)
             }

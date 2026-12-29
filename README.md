@@ -35,6 +35,8 @@ Turn down a game while keeping your call or music audible. No subscription, acco
 - Choose whether the mixer opens at launch, and whether to show volume percentages and the output device label.
 - Keep system audio processes organized in a separate expandable **System** panel.
 - Identify normal applications automatically, including FaceTime when active.
+- Group Safari playback, including WebKit helpers, under Safari; keep standalone web apps independent.
+- Prevent duplicate mixer instances.
 - Remember individual volume and mute settings, and optionally launch at login.
 - Native Liquid Glass on macOS 26+; a blurred material fallback on macOS 15.
 - Audio is processed locally in memory. No microphone access, saved recordings or network requests.
@@ -58,7 +60,7 @@ A ZIP is also provided. Extract it and move the application to Applications. SHA
 
 ## Privacy and audio behavior
 
-Volume Mixer uses Core Audio process taps to adjust playback in memory. It does not record audio to disk, transmit audio, access microphones or change input volume. At 100%, direct playback is restored. On quit, the app removes audio routes and restores direct playback. Unsupported formats or routes are rejected; changing devices or processes may briefly interrupt playback. Audio routing may affect echo cancellation in calling apps, so real-world call quality is not yet guaranteed.
+Volume Mixer uses Core Audio process taps to adjust playback in memory. It does not record audio to disk, transmit audio, access microphones or change input volume. At 100%, direct playback is restored. On quit, the app removes audio routes and restores direct playback. Unsupported formats or routes are rejected; changing devices or processes may briefly interrupt playback. Audio routing may affect echo cancellation in calling apps, so real-world call quality is not yet guaranteed. On macOS versions where the optional process-responsibility lookup is available, WebKit audio is attributed to its verified running app. If that lookup is unavailable, unknown helpers retain their existing System classification; the mixer never guesses that every WebKit process belongs to Safari. Protected streams may still be unsupported.
 
 ## Build from source
 
